@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00001_accounts.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- Login identity. Owned by the auth module.
 CREATE TABLE accounts (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -23,12 +22,17 @@ CREATE TABLE profiles (
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now()
 );
-`).execute(db);
+`;
+
+const DOWN = `
+DROP TABLE profiles;
+DROP TABLE accounts;
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
-DROP TABLE profiles;
-DROP TABLE accounts;
-`).execute(db);
+  await sql.raw(DOWN).execute(db);
 }

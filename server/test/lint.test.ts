@@ -12,10 +12,13 @@ const eslint = new ESLint({
   overrideConfig: config,
 });
 
-async function clockErrors(code: string, file: string): Promise<string[]> {
+async function errorsOf(rule: string, code: string, file: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath: file });
-  return result.messages.filter((m) => m.ruleId === 'no-restricted-syntax').map((m) => m.message);
+  return result.messages.filter((m) => m.ruleId === rule).map((m) => m.message);
 }
+
+const clockErrors = (code: string, file: string) => errorsOf('no-restricted-syntax', code, file);
+const importErrors = (code: string, file: string) => errorsOf('no-restricted-imports', code, file);
 
 test.each([
   ['Date.now()', 'const t = Date.now();'],
@@ -45,6 +48,25 @@ test('the Clock itself reads the real time', async () => {
 
 test('tests may read the real time', async () => {
   const errors = await clockErrors('const d = new Date();', 'test/workout.test.ts');
+
+  expect(errors).toEqual([]);
+});
+
+test("server code throws ApiError, never Nest's HttpExceptions", async () => {
+  const errors = await importErrors(
+    "import { Controller, NotFoundException } from '@nestjs/common';",
+    'src/workout/workout.controller.ts',
+  );
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/ApiError/);
+});
+
+test("the error filter may import HttpException to recognise Nest's own", async () => {
+  const errors = await importErrors(
+    "import { HttpException } from '@nestjs/common';",
+    'src/platform/http/api-error.filter.ts',
+  );
 
   expect(errors).toEqual([]);
 });

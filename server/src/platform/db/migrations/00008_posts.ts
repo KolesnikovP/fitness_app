@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00008_posts.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- What a User adds to a finished Session's Post. Owned by the feed module.
 -- A Post shares its Session's id and exists as soon as the Session is
 -- finished; a row here appears only once the User first sets a caption or a
@@ -27,12 +26,17 @@ CREATE TABLE post_photos (
     data         bytea NOT NULL,
     updated_at   timestamptz NOT NULL DEFAULT now()
 );
-`).execute(db);
+`;
+
+const DOWN = `
+DROP TABLE post_photos;
+DROP TABLE posts;
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
-DROP TABLE post_photos;
-DROP TABLE posts;
-`).execute(db);
+  await sql.raw(DOWN).execute(db);
 }

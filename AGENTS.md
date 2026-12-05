@@ -8,6 +8,10 @@ Before any `gh` call (reading, listing or picking the next ticket), read `docs/a
 
 Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
+### Backend
+
+`server/` (Nest) is replacing `backend/` (Go), per `docs/adr/0009-backend-is-nestjs.md`. Until #123 lands, a backend change to a module already ported to `server/` goes into both. See `server/README.md`.
+
 ### Domain docs
 
 Single-context layout: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

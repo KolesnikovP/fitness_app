@@ -20,13 +20,13 @@ npm run lint
 
 ## Environment
 
-| Variable | Default | Notes |
-|---|---|---|
-| `JWT_SECRET` | none (`npm run dev` sets a dev value) | Required, at least 32 characters |
-| `DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable` | |
-| `PORT` | `8080` (`npm run dev` uses `8081`) | |
-| `TOKEN_TTL` | `720h` (30 days) | A Go duration, such as `720h` or `1h30m` |
-| `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only |
+| Variable            | Default                                                                       | Notes                                    |
+| ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
+| `JWT_SECRET`        | none (`npm run dev` sets a dev value)                                         | Required, at least 32 characters         |
+| `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
+| `PORT`              | `8080` (`npm run dev` uses `8081`)                                            |                                          |
+| `TOKEN_TTL`         | `720h` (30 days)                                                              | A Go duration, such as `720h` or `1h30m` |
+| `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only                               |
 
 ## Layout
 
@@ -44,8 +44,8 @@ npm run lint
 
 ## Writing a handler
 
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Write request schemas with `z.strictObject`, so an unknown field is refused as Go refused it; a plain `z.object` drops it silently. Rules about values, with their own error codes, belong to the handler.
-- Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s. Anything else becomes a logged, generic 500.
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
+- Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it.
 

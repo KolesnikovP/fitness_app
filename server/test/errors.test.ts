@@ -72,20 +72,14 @@ test('a body matching the schema reaches the handler', async () => {
 });
 
 test('a JSON body is read whatever its Content-Type, as Go read it', async () => {
-  const res = await app.http
-    .post('/test-errors/echo')
-    .set('Content-Type', 'text/plain')
-    .send('{"name": "Squat"}');
+  const res = await app.http.post('/test-errors/echo').set('Content-Type', 'text/plain').send('{"name": "Squat"}');
 
   expect(res.status).toBe(200);
   expect(res.body).toEqual({ name: 'Squat' });
 });
 
 test('malformed JSON is invalid_json', async () => {
-  const res = await app.http
-    .post('/test-errors/echo')
-    .set('Content-Type', 'application/json')
-    .send('{"name": ');
+  const res = await app.http.post('/test-errors/echo').set('Content-Type', 'application/json').send('{"name": ');
 
   expect(res.status).toBe(400);
   expect(res.body).toEqual(invalidJson);
@@ -113,9 +107,7 @@ test('a missing body is invalid_json', async () => {
 });
 
 test('a body over 1 MB is invalid_json', async () => {
-  const res = await app.http
-    .post('/test-errors/echo')
-    .send({ name: 'x'.repeat(1024 * 1024) });
+  const res = await app.http.post('/test-errors/echo').send({ name: 'x'.repeat(1024 * 1024) });
 
   expect(res.status).toBe(400);
   expect(res.body).toEqual(invalidJson);

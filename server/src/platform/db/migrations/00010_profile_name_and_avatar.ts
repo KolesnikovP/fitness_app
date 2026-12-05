@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00010_profile_name_and_avatar.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- A User's name, owned by the user module: null until they choose one, and
 -- then shown in place of the part of their email before the @.
 ALTER TABLE profiles
@@ -18,12 +17,17 @@ CREATE TABLE profile_avatars (
     data         bytea NOT NULL,
     updated_at   timestamptz NOT NULL DEFAULT now()
 );
-`).execute(db);
+`;
+
+const DOWN = `
+DROP TABLE profile_avatars;
+ALTER TABLE profiles DROP COLUMN name;
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
-DROP TABLE profile_avatars;
-ALTER TABLE profiles DROP COLUMN name;
-`).execute(db);
+  await sql.raw(DOWN).execute(db);
 }

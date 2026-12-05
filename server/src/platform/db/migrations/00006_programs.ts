@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00006_programs.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- Programs, their weeks, the Routines in each week and the Exercise slots of
 -- each Routine, owned by the program module; then the workout module's tables
 -- gain a Session's Routine and each Session exercise's Target.
@@ -72,11 +71,9 @@ ALTER TABLE session_exercises
     ADD COLUMN target_note         text CHECK (length(target_note) <= 500),
     ADD CHECK (num_nulls(target_sets, target_reps, target_weight, target_weight_unit, target_note) IN (0, 5)),
     ADD CHECK (target_rest_seconds IS NULL OR target_sets IS NOT NULL);
-`).execute(db);
-}
+`;
 
-export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const DOWN = `
 ALTER TABLE session_exercises
     DROP COLUMN target_note,
     DROP COLUMN target_rest_seconds,
@@ -89,5 +86,12 @@ DROP TABLE exercise_slots;
 DROP TABLE routines;
 DROP TABLE program_weeks;
 DROP TABLE programs;
-`).execute(db);
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql.raw(DOWN).execute(db);
 }

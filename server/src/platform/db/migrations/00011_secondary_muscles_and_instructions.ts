@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00011_secondary_muscles_and_instructions.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- An Exercise's Secondary muscles, from the same list as its Muscle group and
 -- never including it, and its Instructions: numbered steps, in order. Both
 -- may be empty. The API also rejects duplicates and blank or overlong steps.
@@ -267,14 +266,19 @@ FROM (VALUES
         'Jump up with your arms overhead.'])
 ) AS v (name, secondary_muscles, instructions)
 WHERE e.owner_id IS NULL AND e.name = v.name;
-`).execute(db);
-}
+`;
 
-export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const DOWN = `
 ALTER TABLE exercises
     DROP CONSTRAINT exercises_secondary_muscles_exclude_primary,
     DROP COLUMN instructions,
     DROP COLUMN secondary_muscles;
-`).execute(db);
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql.raw(DOWN).execute(db);
 }

@@ -82,11 +82,12 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
-      - name: contracts typecheck
-        run: npm run typecheck
+      - name: contracts typecheck and format
+        run: npm run typecheck && npm run format:check
         working-directory: packages/contracts
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run format:check
       - run: npm run build
       - run: npm test
 

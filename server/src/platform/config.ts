@@ -8,8 +8,7 @@ export interface Config {
   tokenTtlMs: number;
 }
 
-export const DEFAULT_DATABASE_URL =
-  'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable';
+export const DEFAULT_DATABASE_URL = 'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable';
 const DEFAULT_PORT = 8080;
 const DEFAULT_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MIN_SECRET_LENGTH = 32;

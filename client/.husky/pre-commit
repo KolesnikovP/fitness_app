@@ -2,8 +2,11 @@
 # Postgres, so they stay with `make test` and `npm test` in server/.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
+# Runs each workspace's .lintstagedrc on its own staged files.
+npx lint-staged
+
 if echo "$staged" | grep -q '^client/'; then
-  (cd client && npx lint-staged && npm run typecheck && npm test -- --runInBand)
+  (cd client && npm run typecheck && npm test -- --runInBand)
 fi
 
 if echo "$staged" | grep -q '^backend/'; then

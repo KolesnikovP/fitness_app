@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00009_session_names.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- A Session's name, owned by the workout module. given_name is set when the
 -- Session starts: its Routine's name, or for a freeform Session the weekday
 -- and part of the day it started where the User was ("Thursday's Morning
@@ -33,13 +32,18 @@ SET given_name = coalesce(
     END || ' Workout');
 
 ALTER TABLE workout_sessions ALTER COLUMN given_name SET NOT NULL;
-`).execute(db);
-}
+`;
 
-export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const DOWN = `
 ALTER TABLE workout_sessions
     DROP COLUMN name,
     DROP COLUMN given_name;
-`).execute(db);
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql.raw(DOWN).execute(db);
 }

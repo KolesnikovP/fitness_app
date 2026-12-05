@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00002_exercises.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- The exercise library. Owned by the exercise module.
 -- Canonical exercises have no owner; a custom exercise belongs to the user
 -- who created it and only that user sees it.
@@ -84,12 +83,17 @@ INSERT INTO exercises (name, muscle_group, equipment, is_custom) VALUES
     ('Kettlebell Swing',          'full_body',  'kettlebell', false),
     ('Clean and Press',           'full_body',  'barbell',    false),
     ('Burpee',                    'full_body',  'bodyweight', false);
-`).execute(db);
+`;
+
+const DOWN = `
+DROP TABLE exercise_media;
+DROP TABLE exercises;
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
-DROP TABLE exercise_media;
-DROP TABLE exercises;
-`).execute(db);
+  await sql.raw(DOWN).execute(db);
 }

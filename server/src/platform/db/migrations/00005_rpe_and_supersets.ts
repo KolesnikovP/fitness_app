@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00005_rpe_and_supersets.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- A Superset is two or more Session exercises of one Session sharing a
 -- superset_id, done back to back with rest only after the last. It has no
 -- table of its own: the shared id is the Superset.
@@ -18,13 +17,18 @@ CREATE INDEX session_exercises_superset_id_idx
 ALTER TABLE session_sets
     ADD COLUMN rpe numeric(3, 1) CHECK (rpe BETWEEN 1 AND 10 AND rpe * 2 = trunc(rpe * 2)),
     ADD COLUMN superset_id uuid;
-`).execute(db);
-}
+`;
 
-export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const DOWN = `
 ALTER TABLE session_sets DROP COLUMN superset_id, DROP COLUMN rpe;
 DROP INDEX session_exercises_superset_id_idx;
 ALTER TABLE session_exercises DROP COLUMN superset_id;
-`).execute(db);
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql.raw(DOWN).execute(db);
 }

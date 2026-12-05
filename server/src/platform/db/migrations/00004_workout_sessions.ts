@@ -3,8 +3,7 @@ import { type Kysely, sql } from 'kysely';
 
 // Ported verbatim from backend/migrations/00004_workout_sessions.sql.
 
-export async function up(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const UP = `
 -- Logged workouts. Owned by the workout module.
 -- A Session is in progress while finished_at is null; a User has at most one
 -- in progress. routine_id is null for a freeform Session. Routines don't
@@ -47,13 +46,18 @@ CREATE TABLE session_sets (
 );
 
 CREATE INDEX session_sets_session_exercise_id_idx ON session_sets (session_exercise_id, created_at);
-`).execute(db);
-}
+`;
 
-export async function down(db: Kysely<any>): Promise<void> {
-  await sql.raw(`
+const DOWN = `
 DROP TABLE session_sets;
 DROP TABLE session_exercises;
 DROP TABLE workout_sessions;
-`).execute(db);
+`;
+
+export async function up(db: Kysely<any>): Promise<void> {
+  await sql.raw(UP).execute(db);
+}
+
+export async function down(db: Kysely<any>): Promise<void> {
+  await sql.raw(DOWN).execute(db);
 }
