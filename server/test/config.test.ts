@@ -7,7 +7,7 @@ test('defaults match the Go API, apart from the database name', () => {
     databaseUrl: 'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
     jwtSecret: secret,
     port: 8080,
-    tokenTtlMs: 30 * 24 * 60 * 60 * 1000,
+    tokenTtlMs: 2_592_000_000, // 30 days
   });
 });
 
@@ -17,10 +17,10 @@ test('JWT_SECRET is required and at least 32 characters', () => {
 });
 
 test.each([
-  ['720h', 720 * 60 * 60 * 1000],
-  ['1h30m', 90 * 60 * 1000],
-  ['1.5h', 90 * 60 * 1000],
-  ['90s', 90 * 1000],
+  ['720h', 2_592_000_000],
+  ['1h30m', 5_400_000],
+  ['1.5h', 5_400_000],
+  ['90s', 90_000],
   ['250ms', 250],
 ])('TOKEN_TTL %s is read as a Go duration', (raw, ms) => {
   expect(loadConfig({ JWT_SECRET: secret, TOKEN_TTL: raw }).tokenTtlMs).toBe(ms);

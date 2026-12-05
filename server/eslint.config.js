@@ -18,6 +18,8 @@ module.exports = tseslint.config(
           selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
           message: readsTheClock,
         },
+        // Date() without new returns the current time as a string.
+        { selector: "CallExpression[callee.name='Date']", message: readsTheClock },
       ],
     },
   },

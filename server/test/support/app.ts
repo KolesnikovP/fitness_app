@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 
-import type { INestApplication, Type } from '@nestjs/common';
+import type { Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import supertest from 'supertest';
 
@@ -17,7 +17,6 @@ export const TEST_TOKEN_TTL_MS = 60 * 60 * 1000;
 export interface TestApp {
   /** Sends requests to the app: `app.http.get('/healthz')`. */
   http: supertest.Agent;
-  nest: INestApplication;
   close(): Promise<void>;
 }
 
@@ -58,7 +57,6 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
 
   return {
     http: supertest.agent(nest.getHttpServer()),
-    nest,
     close: () => nest.close(),
   };
 }

@@ -30,21 +30,21 @@ npm run lint
 
 ## Layout
 
-- `src/main.ts`: entry point. `src/app.module.ts` imports every module.
+- `src/main.ts`: entry point. `src/app.module.ts` imports every module; `src/health.controller.ts` serves `GET /healthz`.
 - `src/<module>`: one Nest module per domain area (`auth`, `user`, ...), each ported from `backend/internal/<module>`. A module:
   - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables;
   - reaches another module only through a provider that module exports, behind an injection token;
   - runs a write that spans modules in the caller's Kysely transaction, passed in.
 - `src/platform`: shared plumbing.
-  - `config.ts`, `config.module.ts`: settings, and the `Clock`.
-  - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, and `schema.ts`, the table types generated from the database.
+  - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
+  - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
   - `http/`: `ApiError`, the filter that sends every error in the API's shape, and the `ZodBody` pipe.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
 
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Rules about values, with their own error codes, belong to the handler.
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Write request schemas with `z.strictObject`, so an unknown field is refused as Go refused it; a plain `z.object` drops it silently. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s. Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it.

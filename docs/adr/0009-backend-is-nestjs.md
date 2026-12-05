@@ -11,5 +11,5 @@ We chose Kysely, a SQL-shaped query builder with types generated from the live s
 - The goose migrations become Kysely migrations running the same SQL, applied on startup. Databases migrated by goose are not upgraded in place; they are recreated.
 - Login tokens keep the same claims, TTL, secret and bcrypt hashing, so tokens and accounts survive the switch (ADR 0002 is unchanged).
 - Server code still reads time only through an injectable clock; an ESLint rule replaces `check-clock.sh`.
-- The integration tests are ported, not rewritten: Jest and supertest against the real `fitness_test` database, nothing mocked.
-- While the port is underway, `server/` merges to main a module at a time next to `backend/`, and the client keeps talking to Go. One final change points the client at Nest and deletes `backend/`.
+- The integration tests are ported, not rewritten: Jest and supertest against a real Postgres test database, nothing mocked.
+- While the port is underway, `server/` merges to main a module at a time next to `backend/`, and the client keeps talking to Go. Nest uses its own `fitness_nest` and `fitness_nest_test` databases meanwhile, since goose's tables fill Go's. One final change points the client at Nest and deletes `backend/`.

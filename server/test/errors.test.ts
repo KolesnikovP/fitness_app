@@ -71,6 +71,16 @@ test('a body matching the schema reaches the handler', async () => {
   expect(res.body).toEqual({ name: 'Squat', reps: 5 });
 });
 
+test('a JSON body is read whatever its Content-Type, as Go read it', async () => {
+  const res = await app.http
+    .post('/test-errors/echo')
+    .set('Content-Type', 'text/plain')
+    .send('{"name": "Squat"}');
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ name: 'Squat' });
+});
+
 test('malformed JSON is invalid_json', async () => {
   const res = await app.http
     .post('/test-errors/echo')

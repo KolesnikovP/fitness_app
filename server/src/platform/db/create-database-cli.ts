@@ -1,20 +1,11 @@
 // `npm run db:create`: creates and migrates the dev database.
-import { DEFAULT_DATABASE_URL } from '../config';
-import { createDatabaseIfMissing } from './create-database';
-import { connect, migrate } from './database';
+import { loadConfig } from '../config';
+import { createAndMigrate } from './setup';
 
-async function main(): Promise<void> {
-  const url = process.env.DATABASE_URL || DEFAULT_DATABASE_URL;
-  await createDatabaseIfMissing(url);
-  const db = connect(url);
-  try {
-    await migrate(db);
-  } finally {
-    await db.destroy();
-  }
-}
+// The dev database needs no secret; loadConfig insists on one.
+const { databaseUrl } = loadConfig({ JWT_SECRET: 'x'.repeat(32), ...process.env });
 
-main().catch((err: unknown) => {
+createAndMigrate(databaseUrl).catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });

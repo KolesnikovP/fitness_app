@@ -20,6 +20,7 @@ async function clockErrors(code: string, file: string): Promise<string[]> {
 test.each([
   ['Date.now()', 'const t = Date.now();'],
   ['new Date()', 'const d = new Date();'],
+  ['Date()', 'const s = Date();'],
 ])('server code may not read the clock with %s', async (_, code) => {
   const errors = await clockErrors(code, 'src/workout/name.ts');
 
