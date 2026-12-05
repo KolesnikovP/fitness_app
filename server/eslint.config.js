@@ -1,6 +1,8 @@
 // @ts-check
 const tseslint = require('typescript-eslint');
 
+const ownTables = require('./eslint-rules/own-tables');
+
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
 
 module.exports = tseslint.config(
@@ -45,7 +47,12 @@ module.exports = tseslint.config(
     },
   },
   {
-    files: ['*.js'],
+    files: ['src/**/*.ts'],
+    plugins: { fitness: { rules: { 'own-tables': ownTables.rule } } },
+    rules: { 'fitness/own-tables': 'error' },
+  },
+  {
+    files: ['*.js', 'eslint-rules/*.js'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );

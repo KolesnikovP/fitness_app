@@ -32,9 +32,11 @@ npm run lint
 
 - `src/main.ts`: entry point. `src/app.module.ts` imports every module; `src/health.controller.ts` serves `GET /healthz`.
 - `src/<module>`: one Nest module per domain area (`auth`, `user`, ...), each ported from `backend/internal/<module>`. A module:
-  - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables;
+  - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables. ESLint enforces it through `eslint-rules/own-tables.js`, whose `OWNERS` names each table's module;
+  - imports `DatabaseModule` to inject the Database: it isn't global;
   - reaches another module only through a provider that module exports, behind an injection token;
-  - runs a write that spans modules in the caller's Kysely transaction, passed in.
+  - runs a write that spans modules in the caller's Kysely transaction, passed in;
+  - imports a module that needs it back (as auth and user need each other) with `forwardRef`, and exports to it a provider of its own that injects nothing from it, as `user/profile-creator.service.ts` does: one provider both injecting from and exporting to the other module is a cycle Nest refuses.
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
@@ -50,6 +52,10 @@ npm run lint
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it.
+
+## Porting from Go
+
+Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. When you report a difference from Go, say whether you ran Go or inferred it from the code.
 
 ## Changing the schema
 

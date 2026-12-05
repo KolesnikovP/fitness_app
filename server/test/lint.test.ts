@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { ESLint } from 'eslint';
@@ -19,6 +20,7 @@ async function errorsOf(rule: string, code: string, file: string): Promise<strin
 
 const clockErrors = (code: string, file: string) => errorsOf('no-restricted-syntax', code, file);
 const importErrors = (code: string, file: string) => errorsOf('no-restricted-imports', code, file);
+const tableErrors = (code: string, file: string) => errorsOf('fitness/own-tables', code, file);
 
 test.each([
   ['Date.now()', 'const t = Date.now();'],
@@ -69,4 +71,50 @@ test("the error filter may import HttpException to recognise Nest's own", async 
   );
 
   expect(errors).toEqual([]);
+});
+
+test.each([
+  ['selectFrom', "db.selectFrom('profiles').selectAll();"],
+  ['insertInto', "db.insertInto('profiles').values({});"],
+  ['updateTable', "db.updateTable('profiles').set({});"],
+  ['deleteFrom', "db.deleteFrom('profiles');"],
+  ['a join, with an alias', "db.selectFrom('accounts').leftJoin('profiles as p', 'p.account_id', 'accounts.id');"],
+])("a module's queries may not name another module's table: %s", async (_, code) => {
+  const errors = await tableErrors(code, 'src/auth/auth.service.ts');
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/profiles.*user/);
+});
+
+test('a module may query its own tables, aliased or not', async () => {
+  const errors = await tableErrors(
+    "db.selectFrom('profiles as p').leftJoin('profile_avatars as a', 'a.account_id', 'p.account_id');",
+    'src/user/user.service.ts',
+  );
+
+  expect(errors).toEqual([]);
+});
+
+test('every table has an owner', async () => {
+  const errors = await tableErrors("db.selectFrom('mystery_table');", 'src/user/user.service.ts');
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/no owner/);
+});
+
+test('tests may query any table, to set up or check data', async () => {
+  const errors = await tableErrors("db.updateTable('workout_sessions').set({});", 'test/user.test.ts');
+
+  expect(errors).toEqual([]);
+});
+
+test('every table in the schema has an owner', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { OWNERS } = require('../eslint-rules/own-tables.js');
+  const schema = readFileSync(path.resolve(__dirname, '../src/platform/db/schema.ts'), 'utf8');
+  const db = /export interface DB \{([^}]*)\}/.exec(schema)?.[1] ?? '';
+  const tables = [...db.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
+
+  expect(tables.length).toBeGreaterThan(0);
+  expect(tables.filter((t) => !(t in OWNERS))).toEqual([]);
 });
