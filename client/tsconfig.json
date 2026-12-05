@@ -5,6 +5,7 @@
     "types": ["jest"],
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "allowImportingTsExtensions": true
   }
 }

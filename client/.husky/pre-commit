@@ -1,5 +1,5 @@
-# Checks the side of the repo a commit touches. Backend tests need Postgres and
-# take minutes, so they stay with `make test`.
+# Checks the side of the repo a commit touches. Backend and server tests need
+# Postgres, so they stay with `make test` and `npm test` in server/.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 if echo "$staged" | grep -q '^client/'; then
@@ -14,4 +14,9 @@ if echo "$staged" | grep -q '^backend/'; then
     exit 1
   fi
   (cd backend && go vet ./...)
+fi
+
+if echo "$staged" | grep -qE '^(server|packages)/'; then
+  (cd packages/contracts && npm run typecheck) &&
+    (cd server && npm run typecheck && npm run lint) || exit 1
 fi

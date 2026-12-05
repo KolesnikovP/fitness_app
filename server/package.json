@@ -1,0 +1,46 @@
+{
+  "name": "server",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "start": "node dist/main.js",
+    "dev": "PORT=${PORT:-8081} JWT_SECRET=${JWT_SECRET:-dev-only-secret-change-me-0123456789} nest start --watch",
+    "test": "jest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "db:up": "docker compose -f ../docker-compose.yml up -d --wait",
+    "db:down": "docker compose -f ../docker-compose.yml down",
+    "db:codegen": "kysely-codegen --dialect postgres --url \"${DATABASE_URL:-postgres://fitness:fitness@localhost:5432/fitness_nest}\" --out-file src/platform/db/schema.ts --exclude-pattern 'kysely_migration*'",
+    "db:create": "nest build && node dist/platform/db/create-database-cli.js"
+  },
+  "dependencies": {
+    "@fitness/contracts": "*",
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.0.15",
+    "@nestjs/testing": "^12.6.3",
+    "@swc/cli": "^0.8.0",
+    "@swc/core": "^1.16.30",
+    "@swc/jest": "^0.2.39",
+    "@types/express": "^5.0.6",
+    "@types/jest": "29.5.14",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "eslint": "^9.39.5",
+    "jest": "~29.7.0",
+    "kysely-codegen": "^0.20.0",
+    "supertest": "^7.3.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

@@ -1,0 +1,59 @@
+# Server
+
+The NestJS API backed by Postgres, replacing the Go API in `backend/`
+(docs/adr/0009-backend-is-nestjs.md). Until the switch, the client still talks
+to Go, and the two run side by side: Nest on port 8081, against its own
+`fitness_nest` and `fitness_nest_test` databases.
+
+## Run it
+
+From the repo root, `npm install` once. Then, in `server/`:
+
+```sh
+npm run db:up       # start Postgres in Docker
+npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
+npm run dev         # start the API on :8081, restarting on every change
+npm test            # integration tests against fitness_nest_test
+npm run typecheck
+npm run lint
+```
+
+## Environment
+
+| Variable | Default | Notes |
+|---|---|---|
+| `JWT_SECRET` | none (`npm run dev` sets a dev value) | Required, at least 32 characters |
+| `DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable` | |
+| `PORT` | `8080` (`npm run dev` uses `8081`) | |
+| `TOKEN_TTL` | `720h` (30 days) | A Go duration, such as `720h` or `1h30m` |
+| `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only |
+
+## Layout
+
+- `src/main.ts`: entry point. `src/app.module.ts` imports every module.
+- `src/<module>`: one Nest module per domain area (`auth`, `user`, ...), each ported from `backend/internal/<module>`. A module:
+  - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables;
+  - reaches another module only through a provider that module exports, behind an injection token;
+  - runs a write that spans modules in the caller's Kysely transaction, passed in.
+- `src/platform`: shared plumbing.
+  - `config.ts`, `config.module.ts`: settings, and the `Clock`.
+  - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, and `schema.ts`, the table types generated from the database.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, and the `ZodBody` pipe.
+- `test/`: integration tests, and `test/support` for the harness.
+- Request and response schemas live in `packages/contracts`, shared with the client.
+
+## Writing a handler
+
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Rules about values, with their own error codes, belong to the handler.
+- Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s. Anything else becomes a logged, generic 500.
+- Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
+- Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it.
+
+## Changing the schema
+
+1. Add a migration, `src/platform/db/migrations/000NN_name.ts`, and list it in `migrations/index.ts`. Migrations apply on startup.
+2. Run `npm run db:create` (or start the server) to apply it, then `npm run db:codegen` to regenerate `schema.ts`, and commit both.
+
+## Tests
+
+Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first.
