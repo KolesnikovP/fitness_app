@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Account } from '@fitness/contracts';
+import type { Account, AuthResponse } from '@fitness/contracts';
 import bcrypt from 'bcryptjs';
 import { sql } from 'kysely';
 
@@ -22,11 +22,6 @@ const BCRYPT_COST = 10;
  */
 const dummyHash = bcrypt.hashSync('dummy-password', BCRYPT_COST);
 
-export interface SignedIn {
-  token: string;
-  account: Account;
-}
-
 /** Owns accounts: sign-up, login and bearer tokens. Ported from backend/internal/auth/service.go. */
 @Injectable()
 export class AuthService implements Accounts {
@@ -37,7 +32,7 @@ export class AuthService implements Accounts {
   ) {}
 
   /** Creates an account and its Profile, and returns a token for it. */
-  async signUp(rawEmail: string, password: string): Promise<SignedIn> {
+  async signUp(rawEmail: string, password: string): Promise<AuthResponse> {
     const email = rawEmail.trim();
     if (!isEmailAddress(email)) {
       throw new ApiError(400, 'invalid_email', 'Enter a valid email address.');
@@ -74,7 +69,7 @@ export class AuthService implements Accounts {
    * Checks the credentials and returns a fresh token. A wrong password and
    * an unknown email are the same error.
    */
-  async logIn(email: string, password: string): Promise<SignedIn> {
+  async logIn(email: string, password: string): Promise<AuthResponse> {
     const row = await this.db
       .selectFrom('accounts')
       .select(['id', 'email', 'password_hash'])

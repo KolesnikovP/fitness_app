@@ -5,12 +5,12 @@ import { z } from 'zod';
  * left out or null, which the server reads as "", as Go did: the rules
  * about them (a valid email, 8 to 72 bytes of password) are the server's.
  */
-export const credentialsSchema = z.strictObject({
+export const emailAndPasswordSchema = z.strictObject({
   email: z.string().nullish(),
   password: z.string().nullish(),
 });
 
-export type Credentials = z.infer<typeof credentialsSchema>;
+export type EmailAndPassword = z.infer<typeof emailAndPasswordSchema>;
 
 /** A login identity. Never carries the password hash. */
 export const accountSchema = z.strictObject({

@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { type AuthResponse, type Credentials, credentialsSchema } from '@fitness/contracts';
+import { type AuthResponse, type EmailAndPassword, emailAndPasswordSchema } from '@fitness/contracts';
 
 import { ZodBody } from '../platform/http/zod-body';
 import { Public } from './auth.guard';
@@ -13,13 +13,13 @@ export class AuthController {
 
   @Post('signup')
   @HttpCode(201)
-  signUp(@Body(ZodBody(credentialsSchema)) body: Credentials): Promise<AuthResponse> {
+  signUp(@Body(ZodBody(emailAndPasswordSchema)) body: EmailAndPassword): Promise<AuthResponse> {
     return this.auth.signUp(body.email ?? '', body.password ?? '');
   }
 
   @Post('login')
   @HttpCode(200)
-  logIn(@Body(ZodBody(credentialsSchema)) body: Credentials): Promise<AuthResponse> {
+  logIn(@Body(ZodBody(emailAndPasswordSchema)) body: EmailAndPassword): Promise<AuthResponse> {
     return this.auth.logIn(body.email ?? '', body.password ?? '');
   }
 }

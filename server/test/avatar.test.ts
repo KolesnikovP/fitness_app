@@ -142,6 +142,26 @@ describe('uploads', () => {
     expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
   });
 
+  test('reads a "file" part without a filename byte for byte, as Go did', async () => {
+    const { token } = await signUp(app);
+    const avatar = png(RED);
+    const boundary = 'boundary-without-filename';
+    const body = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"\r\n\r\n`),
+      avatar,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const res = await app.http
+      .put('/users/me/avatar')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', `multipart/form-data; boundary=${boundary}`)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect((await fetchFile(token, res.body.avatarUrl)).data.equals(avatar)).toBe(true);
+  });
+
   test('rejects an empty file', async () => {
     const { token } = await signUp(app);
 

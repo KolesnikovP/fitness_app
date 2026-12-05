@@ -1,11 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Me, UnitPreference, UpdateMe } from '@fitness/contracts';
+import { type Me, type UpdateMe, unitPreferenceSchema } from '@fitness/contracts';
 import { sql } from 'kysely';
 
 import { ACCOUNTS, type Accounts } from '../auth/accounts';
 import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
+import type { ImageType } from '../platform/http/upload';
 
 /** The most characters a User's name has. */
 export const MAX_NAME_CHARS = 50;
@@ -27,52 +28,39 @@ export class UserService {
    * Profile. A blank name clears it.
    */
   async update(accountId: string, body: UpdateMe): Promise<Me> {
-    const unitPreference = body.unitPreference ?? undefined;
-    const rawName = body.name ?? undefined;
-    if (unitPreference === undefined && rawName === undefined) {
+    const unitPreferenceSent = body.unitPreference ?? undefined;
+    const nameSent = body.name ?? undefined;
+    if (unitPreferenceSent === undefined && nameSent === undefined) {
       throw new ApiError(400, 'nothing_to_update', 'Send "name", "unitPreference" or both.');
     }
-    if (unitPreference !== undefined && unitPreference !== 'kg' && unitPreference !== 'lb') {
+    const unitPreference = unitPreferenceSchema.optional().safeParse(unitPreferenceSent);
+    if (!unitPreference.success) {
       throw new ApiError(400, 'invalid_unit_preference', 'unitPreference must be "kg" or "lb".');
     }
     // undefined leaves the name alone; null clears it.
     let name: string | null | undefined;
-    if (rawName !== undefined) {
-      name = rawName.trim() || null;
+    if (nameSent !== undefined) {
+      name = nameSent.trim() || null;
       // Counted in characters (code points), as Go and Postgres count them.
       if (name !== null && [...name].length > MAX_NAME_CHARS) {
-        throw new ApiError(400, 'name_too_long', 'Names must be 50 characters or fewer.');
+        throw new ApiError(400, 'name_too_long', `Names must be ${MAX_NAME_CHARS} characters or fewer.`);
       }
     }
 
-    const updated = await this.db.transaction().execute(async (trx) => {
-      // Each update touches the caller's one profile row, or none if their
-      // account is gone.
-      let rows = 0n;
-      if (unitPreference !== undefined) {
-        const result = await trx
-          .updateTable('profiles')
-          .set({ unit_preference: unitPreference, updated_at: sql`now()` })
-          .where('account_id', '=', accountId)
-          .executeTakeFirst();
-        rows = result.numUpdatedRows;
-      }
-      if (name !== undefined) {
-        const result = await trx
-          .updateTable('profiles')
-          .set({ name, updated_at: sql`now()` })
-          .where('account_id', '=', accountId)
-          .executeTakeFirst();
-        rows = result.numUpdatedRows;
-      }
-      return rows > 0n;
-    });
-    if (!updated) throw unauthorized();
+    // updated_at is the database's now(), as in Go: it is bookkeeping, and
+    // no response shows it.
+    const result = await this.db
+      .updateTable('profiles')
+      .set({ unit_preference: unitPreference.data, name, updated_at: sql`now()` })
+      .where('account_id', '=', accountId)
+      .executeTakeFirst();
+    // No row means the caller's account is gone.
+    if (result.numUpdatedRows === 0n) throw unauthorized();
     return this.me(accountId);
   }
 
   /** Sets the caller's avatar, replacing any earlier one, and returns their Profile. */
-  async setAvatar(accountId: string, contentType: string, data: Buffer): Promise<Me> {
+  async setAvatar(accountId: string, contentType: ImageType, data: Buffer): Promise<Me> {
     await this.db
       .insertInto('profile_avatars')
       .values({ account_id: accountId, content_type: contentType, data })
@@ -80,6 +68,7 @@ export class UserService {
         oc.column('account_id').doUpdateSet({
           content_type: (eb) => eb.ref('excluded.content_type'),
           data: (eb) => eb.ref('excluded.data'),
+          // The database's now(), as in Go. It also makes the avatar's new URL.
           updated_at: sql`now()`,
         }),
       )
@@ -123,7 +112,7 @@ export class UserService {
       email: account.email,
       name: profile.name ?? account.email.split('@')[0],
       avatarUrl: avatarUrl(profile.avatar_updated_at),
-      unitPreference: profile.unit_preference as UnitPreference | null,
+      unitPreference: unitPreferenceSchema.nullable().parse(profile.unit_preference),
     };
   }
 }

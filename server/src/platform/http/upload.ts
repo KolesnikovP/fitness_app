@@ -31,6 +31,10 @@ export function readUploadedFile(req: Request): Promise<Buffer> {
         headers: req.headers,
         // One byte over the limit, to tell a file at the limit from one past it.
         limits: { fileSize: MAX_UPLOAD_BYTES + 1, fieldSize: MAX_UPLOAD_BYTES + 1 },
+        // A part without a filename is a field, which busboy decodes to a
+        // string. Latin-1 maps each byte to one character, so the "file"
+        // field's bytes survive the trip; see the 'field' handler.
+        defCharset: 'latin1',
       });
     } catch {
       reject(missingFile());
@@ -74,10 +78,13 @@ export function readUploadedFile(req: Request): Promise<Buffer> {
       stream.on('end', () => accept(Buffer.concat(parts)));
     });
     // Go read a "file" part whether or not it had a filename.
-    form.on('field', (name, value) => {
+    form.on('field', (name, value, info) => {
       if (name !== 'file' || taken) return;
       taken = true;
-      accept(Buffer.from(value));
+      if (info.valueTruncated) settle(tooLarge());
+      // Wrong only for a part that names another charset, which busboy
+      // doesn't report: no client sends a file that way.
+      else accept(Buffer.from(value, 'latin1'));
     });
     form.on('error', () => settle(missingFile()));
     form.on('close', () => settle(missingFile()));
@@ -85,12 +92,15 @@ export function readUploadedFile(req: Request): Promise<Buffer> {
   });
 }
 
+/** The content types an uploaded image may be. */
+export type ImageType = 'image/png' | 'image/jpeg' | 'image/webp';
+
 /**
  * The content type of an uploaded image, sniffed from its bytes as Go's
  * http.DetectContentType sniffed it: a PNG, JPEG or WebP image. Anything
  * else is unsupported_media_type.
  */
-export function imageType(data: Buffer): 'image/png' | 'image/jpeg' | 'image/webp' {
+export function imageType(data: Buffer): ImageType {
   if (startsWith(data, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
   if (startsWith(data, 0, [0xff, 0xd8, 0xff])) return 'image/jpeg';
   // "RIFF", four bytes of length, then "WEBPVP".
