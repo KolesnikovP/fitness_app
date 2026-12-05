@@ -1,6 +1,7 @@
 // Ported from backend/internal/user/avatar_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
+import { fetchFile as fetchAs } from './support/files';
 import { png } from './support/png';
 
 let app: TestApp;
@@ -9,6 +10,8 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
+const fetchFile = (token: string, path: string) => fetchAs(app, token, path);
+
 const RED: [number, number, number, number] = [255, 0, 0, 255];
 const BLUE: [number, number, number, number] = [0, 0, 255, 255];
 
@@ -16,20 +19,6 @@ const BLUE: [number, number, number, number] = [0, 0, 255, 255];
 function upload(token: string, data: Buffer) {
   const req = app.http.put('/users/me/avatar').attach('file', data, 'upload');
   return token ? req.set('Authorization', `Bearer ${token}`) : req;
-}
-
-/** GETs path and returns its status, content type and bytes. */
-async function fetchFile(token: string, path: string) {
-  const res = await app.http
-    .get(path)
-    .set('Authorization', `Bearer ${token}`)
-    .buffer(true)
-    .parse((stream, done) => {
-      const parts: Buffer[] = [];
-      stream.on('data', (part: Buffer) => parts.push(part));
-      stream.on('end', () => done(null, Buffer.concat(parts)));
-    });
-  return { status: res.status, contentType: res.headers['content-type'], data: res.body as Buffer };
 }
 
 const getMe = (token: string) => app.http.get('/users/me').set('Authorization', `Bearer ${token}`);

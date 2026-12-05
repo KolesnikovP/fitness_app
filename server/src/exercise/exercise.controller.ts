@@ -3,6 +3,7 @@ import { type CreateExercise, createExerciseSchema, type Exercise, type Exercise
 import type { Request, Response } from 'express';
 
 import { AccountId } from '../auth/auth.guard';
+import { sendImmutable } from '../platform/http/send-immutable';
 import { readUploadedFile } from '../platform/http/upload';
 import { ZodBody } from '../platform/http/zod-body';
 import { queryValue } from '../platform/http/query';
@@ -56,7 +57,6 @@ export class ExerciseController {
 
   /** Media URLs change whenever the media does, so clients may cache a response forever. */
   private async sendMedia(callerId: string, id: string, kind: MediaKind, res: Response): Promise<void> {
-    const { contentType, data } = await this.exercises.media(callerId, id, kind);
-    res.status(200).type(contentType).set('Cache-Control', 'private, max-age=31536000, immutable').send(data);
+    sendImmutable(res, await this.exercises.media(callerId, id, kind));
   }
 }

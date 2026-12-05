@@ -13,6 +13,7 @@ import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
 import { mediaType, type MediaType } from '../platform/http/upload';
+import { trimSpace } from '../platform/http/trim-space';
 import { parseUuid } from '../platform/http/uuid';
 import type { Exercises } from './exercises';
 
@@ -60,7 +61,7 @@ function validSecondaryMuscles(list: string[], primary: string): boolean {
 /** Each step trimmed, or undefined if there are too many, or any is blank or too long. */
 function cleanInstructions(steps: string[]): string[] | undefined {
   if (steps.length > MAX_STEPS) return undefined;
-  const out = steps.map((step) => step.trim());
+  const out = steps.map(trimSpace);
   return out.every((step) => step !== '' && charCount(step) <= MAX_STEP_CHARS) ? out : undefined;
 }
 
@@ -89,26 +90,31 @@ export class ExerciseService implements Exercises {
   constructor(@InjectDatabase() private readonly db: Database) {}
 
   async exerciseNames(callerId: string, ids: string[]): Promise<Map<string, string>> {
-    return new Map((await this.visibleOf(callerId, ids)).map((row) => [row.id, row.name]));
+    return new Map((await this.namesAndMuscleGroups(callerId, ids)).map((row) => [row.id, row.name]));
   }
 
-  async exerciseMuscleGroups(callerId: string, ids: string[]): Promise<Map<string, string>> {
-    return new Map((await this.visibleOf(callerId, ids)).map((row) => [row.id, row.muscle_group]));
+  async exerciseMuscleGroups(callerId: string, ids: string[]): Promise<Map<string, MuscleGroup>> {
+    return new Map(
+      (await this.namesAndMuscleGroups(callerId, ids)).map((row) => [
+        row.id,
+        muscleGroupSchema.parse(row.muscle_group),
+      ]),
+    );
   }
 
   /** The names and Muscle groups of those ids the caller may see. */
-  private visibleOf(callerId: string, ids: string[]) {
+  private namesAndMuscleGroups(callerId: string, ids: string[]) {
     return this.db
-      .selectFrom('exercises')
-      .select(['id', 'name', 'muscle_group'])
-      .where((eb) => eb('id', '=', eb.fn.any(eb.val(ids))))
-      .where((eb) => eb.or([eb('owner_id', 'is', null), eb('owner_id', '=', callerId)]))
+      .selectFrom('exercises as e')
+      .select(['e.id', 'e.name', 'e.muscle_group'])
+      .where((eb) => eb('e.id', '=', eb.fn.any(eb.val(ids))))
+      .where(visibleTo(callerId))
       .execute();
   }
 
   /** Canonical exercises plus the caller's own Custom ones, filtered and sorted by name. */
   async list(callerId: string, filters: ListFilters): Promise<Exercise[]> {
-    const q = filters.q.trim();
+    const q = trimSpace(filters.q);
     if (filters.muscleGroup !== '' && !isMuscleGroup(filters.muscleGroup)) throw invalidMuscleGroup();
     if (filters.equipmentType !== '' && !isEquipmentType(filters.equipmentType)) throw invalidEquipmentType();
 
@@ -135,7 +141,7 @@ export class ExerciseService implements Exercises {
 
   /** Creates a Custom exercise owned by the caller. A null or missing field, or list item, reads as empty, as in Go. */
   async create(callerId: string, body: CreateExercise): Promise<Exercise> {
-    const name = (body.name ?? '').trim();
+    const name = trimSpace(body.name ?? '');
     if (name === '' || charCount(name) > MAX_NAME_CHARS) {
       throw new ApiError(400, 'invalid_name', `Name must be 1 to ${MAX_NAME_CHARS} characters.`);
     }
@@ -265,6 +271,12 @@ interface ExerciseRow {
   image_updated_at: Date | null;
   animated_demo_updated_at: Date | null;
 }
+
+/**
+ * Canonical, or one of the caller's own: the rule for every exercise a User
+ * may see, on a query that names exercises as e.
+ */
+const visibleTo = (callerId: string) => sql<boolean>`(e.owner_id is null or e.owner_id = ${callerId})`;
 
 const muscleGroupsSchema = muscleGroupSchema.array();
 

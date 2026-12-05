@@ -45,11 +45,12 @@ describe('ListExercises', () => {
     const list = exercises(await get(token, '/exercises'));
 
     for (const e of list) {
-      const steps = e.instructions as string[];
-      expect(Array.isArray(steps)).toBe(true);
+      const steps = e.instructions as unknown[];
+      expect(Array.isArray(steps) && steps.every((step) => typeof step === 'string')).toBe(true);
       expect(steps.length).toBeGreaterThanOrEqual(4);
       expect(steps.length).toBeLessThanOrEqual(6);
-      expect(Array.isArray(e.secondaryMuscles)).toBe(true);
+      const secondary = e.secondaryMuscles as unknown[];
+      expect(Array.isArray(secondary) && secondary.every((m) => typeof m === 'string')).toBe(true);
       expect(e.secondaryMuscles).not.toContain(e.muscleGroup);
     }
   });
@@ -236,6 +237,14 @@ describe('CreateCustomExercise, as Go answered', () => {
 
     expect(res.status).toBe(201);
     expect([res.body.secondaryMuscles, res.body.instructions]).toEqual([[], []]);
+  });
+
+  test('trims the name as Go did, U+0085 included', async () => {
+    const { token } = await signUp(app);
+
+    const res = await post(token, '/exercises', { ...thing, name: '\u0085' });
+
+    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_name']);
   });
 
   test.each<[string, object, string, string]>([

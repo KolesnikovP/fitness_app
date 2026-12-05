@@ -3,6 +3,7 @@ import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise, exercises, find } from './support/exercises';
 import { gif } from './support/gif';
+import { fetchFile as fetchAs } from './support/files';
 import { png } from './support/png';
 
 let app: TestApp;
@@ -10,6 +11,8 @@ beforeAll(async () => {
   app = await startApp();
 });
 afterAll(() => app.close());
+
+const fetchFile = (token: string, path: string) => fetchAs(app, token, path);
 
 const RED: [number, number, number, number] = [255, 0, 0, 255];
 
@@ -19,25 +22,6 @@ function upload(token: string, exerciseId: string, data: Buffer) {
     .post(`/exercises/${exerciseId}/media`)
     .set('Authorization', `Bearer ${token}`)
     .attach('file', data, 'upload');
-}
-
-/** GETs a media path and returns its status, content type, Cache-Control and bytes. */
-async function fetchFile(token: string, path: string) {
-  const res = await app.http
-    .get(path)
-    .set('Authorization', `Bearer ${token}`)
-    .buffer(true)
-    .parse((stream, done) => {
-      const parts: Buffer[] = [];
-      stream.on('data', (part: Buffer) => parts.push(part));
-      stream.on('end', () => done(null, Buffer.concat(parts)));
-    });
-  return {
-    status: res.status,
-    contentType: res.headers['content-type'],
-    cacheControl: res.headers['cache-control'],
-    data: res.body as Buffer,
-  };
 }
 
 describe('ExerciseMedia', () => {

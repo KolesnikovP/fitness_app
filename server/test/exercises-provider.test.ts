@@ -1,7 +1,7 @@
 // The exercise module's exported Exercises, which the workout module uses.
 // Go tested it only through the workout module's tests; these pin it here.
 import { EXERCISES, type Exercises } from '../src/exercise/exercises';
-import { signUp } from './support/accounts';
+import { accountId as idOf, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise, exercises, find } from './support/exercises';
 
@@ -18,10 +18,7 @@ async function deadliftId(token: string): Promise<string> {
   return find(exercises(list), 'Deadlift')!.id;
 }
 
-/** The id of an account, from its token's /users/me. */
-async function accountId(token: string): Promise<string> {
-  return (await app.http.get('/users/me').set('Authorization', `Bearer ${token}`)).body.id;
-}
+const accountId = (token: string) => idOf(app, token);
 
 test('names the exercises the caller may see, leaving out the rest', async () => {
   const mine = await signUp(app);

@@ -21,3 +21,8 @@ export async function signUp(app: TestApp, email = uniqueEmail()): Promise<Signe
 export function errorCode(res: { body: unknown }): string | undefined {
   return (res.body as { error?: { code?: string } } | undefined)?.error?.code;
 }
+
+/** The ID of the account token belongs to, from GET /users/me. */
+export async function accountId(app: TestApp, token: string): Promise<string> {
+  return (await app.http.get('/users/me').set('Authorization', `Bearer ${token}`)).body.id;
+}
