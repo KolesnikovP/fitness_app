@@ -1,0 +1,9 @@
+{
+  "name": "fitness-app",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server",
+    "packages/*"
+  ]
+}
