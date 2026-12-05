@@ -40,14 +40,16 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, and `upload.ts`, which reads an uploaded image as Go did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, and `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
 
 - Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
-- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did.
+- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller.
+- Read a query parameter with `queryValue(req, name)`, never `@Query()`: Express turns a repeated parameter into an array, where Go took the first value.
+- Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
@@ -64,4 +66,4 @@ Go is the source of truth for every behaviour. Settle a question about what it d
 
 ## Tests
 
-Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first.
+Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first. `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.
