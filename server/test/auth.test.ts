@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 
 import { JwtService } from '@nestjs/jwt';
 
-import { startApp, TEST_JWT_SECRET, TEST_TOKEN_TTL_MS, type TestApp } from './support/app';
+import { startApp, TEST_JWT_SECRET, type TestApp } from './support/app';
 import { errorCode, signUp } from './support/accounts';
 import { uniqueEmail } from './support/unique-email';
 
@@ -162,6 +162,7 @@ describe('AuthenticatedRequests', () => {
 
     expect(header).toEqual({ alg: 'HS256', typ: 'JWT' });
     expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'sub']);
-    expect(payload.exp - payload.iat).toBe(TEST_TOKEN_TTL_MS / 1000);
+    // The test app's TOKEN_TTL is an hour.
+    expect(payload.exp - payload.iat).toBe(3600);
   });
 });

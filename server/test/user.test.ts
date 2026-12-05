@@ -1,6 +1,7 @@
 // Ported from backend/internal/user/user_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
+import { uniqueLocalPart } from './support/unique-email';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -11,7 +12,10 @@ afterAll(() => app.close());
 const getMe = (token: string) => app.http.get('/users/me').set('Authorization', `Bearer ${token}`);
 const patchMe = (token: string, body: object) =>
   app.http.patch('/users/me').set('Authorization', `Bearer ${token}`).send(body);
-const localPart = (email: string) => email.split('@')[0];
+/** Signs up with an email whose part before the @ is known, the name a User has until they choose one. */
+async function signUpAs(local: string) {
+  return signUp(app, `${local}@example.com`);
+}
 
 describe('GetMe', () => {
   test('a new account has no unit preference yet', async () => {
@@ -79,11 +83,12 @@ describe('SetUnitPreference', () => {
 
 describe('ProfileName', () => {
   test('a new User is named after their email until they choose a name', async () => {
-    const { email, token } = await signUp(app);
+    const local = uniqueLocalPart();
+    const { token } = await signUpAs(local);
 
     const res = await getMe(token);
 
-    expect(res.body.name).toBe(localPart(email));
+    expect(res.body.name).toBe(local);
   });
 
   test('sets the name, trimmed, and keeps the unit preference', async () => {
@@ -97,12 +102,13 @@ describe('ProfileName', () => {
   });
 
   test('a cleared name goes back to the one from the email', async () => {
-    const { email, token } = await signUp(app);
+    const local = uniqueLocalPart();
+    const { token } = await signUpAs(local);
     await patchMe(token, { name: 'Petr' });
 
     const res = await patchMe(token, { name: '   ' });
 
-    expect([res.status, res.body.name]).toEqual([200, localPart(email)]);
+    expect([res.status, res.body.name]).toEqual([200, local]);
   });
 
   test('names are at most 50 characters', async () => {
@@ -117,10 +123,11 @@ describe('ProfileName', () => {
 
   test('only renames the caller', async () => {
     const mine = await signUp(app);
-    const theirs = await signUp(app);
+    const theirLocal = uniqueLocalPart();
+    const theirs = await signUpAs(theirLocal);
 
     await patchMe(mine.token, { name: 'Petr' });
 
-    expect((await getMe(theirs.token)).body.name).toBe(localPart(theirs.email));
+    expect((await getMe(theirs.token)).body.name).toBe(theirLocal);
   });
 });

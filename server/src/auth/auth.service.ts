@@ -66,7 +66,7 @@ export class AuthService implements Accounts {
   }
 
   /**
-   * Checks the credentials and returns a fresh token. A wrong password and
+   * Checks the email and password and returns a fresh token. A wrong password and
    * an unknown email are the same error.
    */
   async logIn(email: string, password: string): Promise<AuthResponse> {

@@ -26,7 +26,7 @@ export class UserController {
   @Put('avatar')
   async setAvatar(@AccountId() accountId: string, @Req() req: Request): Promise<Me> {
     const data = await readUploadedFile(req);
-    return this.users.setAvatar(accountId, imageType(data), data);
+    return this.users.setAvatar(accountId, { contentType: imageType(data), data });
   }
 
   @Delete('avatar')

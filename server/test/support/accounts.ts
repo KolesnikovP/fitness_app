@@ -7,9 +7,8 @@ export interface SignedUp {
   token: string;
 }
 
-/** Creates a fresh account and returns its email, password and token. */
-export async function signUp(app: TestApp): Promise<SignedUp> {
-  const email = uniqueEmail();
+/** Creates a fresh account, with email if given, and returns its email, password and token. */
+export async function signUp(app: TestApp, email = uniqueEmail()): Promise<SignedUp> {
   const password = 'correct-horse-battery';
   const res = await app.http.post('/auth/signup').send({ email, password });
   if (res.status !== 201 || typeof res.body.token !== 'string' || res.body.token === '') {

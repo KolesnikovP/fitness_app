@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { ApiError } from './api-error';
 
 /** The most an uploaded file may be: an avatar, an Exercise's media or a Post's Progress photo. */
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** Room for the multipart boundaries and headers around the file. */
 const MAX_UPLOAD_BODY_BYTES = MAX_UPLOAD_BYTES + 64 * 1024;
 
