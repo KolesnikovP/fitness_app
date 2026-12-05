@@ -79,6 +79,10 @@ test.each([
   ['updateTable', "db.updateTable('profiles').set({});"],
   ['deleteFrom', "db.deleteFrom('profiles');"],
   ['a join, with an alias', "db.selectFrom('accounts').leftJoin('profiles as p', 'p.account_id', 'accounts.id');"],
+  ['crossJoin', "db.selectFrom('accounts').crossJoin('profiles');"],
+  ["an update's from", "db.updateTable('accounts').from('profiles').set({});"],
+  ["a delete's using", "db.deleteFrom('accounts').using('profiles');"],
+  ['a list of tables', "db.selectFrom(['accounts', 'profiles']).selectAll();"],
 ])("a module's queries may not name another module's table: %s", async (_, code) => {
   const errors = await tableErrors(code, 'src/auth/auth.service.ts');
 
@@ -117,4 +121,10 @@ test('every table in the schema has an owner', () => {
 
   expect(tables.length).toBeGreaterThan(0);
   expect(tables.filter((t) => !(t in OWNERS))).toEqual([]);
+});
+
+test('from and using count only on a query, not on Buffer.from or Array.from', async () => {
+  const errors = await tableErrors("Buffer.from('RIFF'); Array.from('abc');", 'src/platform/http/upload.ts');
+
+  expect(errors).toEqual([]);
 });

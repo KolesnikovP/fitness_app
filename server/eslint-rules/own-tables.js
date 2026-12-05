@@ -1,7 +1,8 @@
 // @ts-check
 // ADR 0001: each module owns its tables, and no query names another
 // module's. This rule checks the table names Kysely queries are built from.
-// Raw sql`...` isn't checked: keep table names out of it.
+// Only string literals are checked, not raw sql`...` or a computed name:
+// write table names as literals in Kysely calls.
 
 /** Each table's owner, as the Go migrations' comments name it. */
 const OWNERS = {
@@ -33,9 +34,17 @@ const TABLE_METHODS = new Set([
   'leftJoin',
   'rightJoin',
   'fullJoin',
+  'crossJoin',
   'innerJoinLateral',
   'leftJoinLateral',
+  'crossJoinLateral',
 ]);
+
+/**
+ * Methods that name tables only when chained on a query (an update's from,
+ * a delete's using), not on Buffer.from or Array.from.
+ */
+const CHAINED_TABLE_METHODS = new Set(['from', 'using']);
 
 /** @type {import('eslint').Rule.RuleModule} */
 const rule = {
@@ -45,29 +54,40 @@ const rule = {
     schema: [],
   },
   create(context) {
-    const module = /(?:^|\/)src\/([^/]+)\//.exec(context.filename.replaceAll('\\', '/'))?.[1];
-    if (!module) return {};
+    const fileModule = /(?:^|\/)src\/([^/]+)\//.exec(context.filename.replaceAll('\\', '/'))?.[1];
+    if (!fileModule) return {};
+
+    /** @param {import('estree').Node} node */
+    const check = (node) => {
+      if (node.type === 'ArrayExpression') {
+        for (const element of node.elements) if (element) check(element);
+        return;
+      }
+      if (node.type !== 'Literal' || typeof node.value !== 'string') return;
+
+      const table = node.value.split(/\s+as\s+/)[0].trim();
+      const owner = Object.hasOwn(OWNERS, table) ? OWNERS[/** @type {keyof typeof OWNERS} */ (table)] : undefined;
+      if (!owner) {
+        context.report({
+          node,
+          message: `Table "${table}" has no owner: add it to OWNERS in eslint-rules/own-tables.js.`,
+        });
+      } else if (owner !== fileModule) {
+        context.report({
+          node,
+          message: `"${table}" belongs to the ${owner} module (ADR 0001): reach it through a provider ${owner} exports.`,
+        });
+      }
+    };
+
     return {
       CallExpression(node) {
         const callee = node.callee;
         if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return;
-        if (!TABLE_METHODS.has(callee.property.name)) return;
-        const [first] = node.arguments;
-        if (!first || first.type !== 'Literal' || typeof first.value !== 'string') return;
-
-        const table = first.value.split(/\s+as\s+/)[0].trim();
-        const owner = Object.hasOwn(OWNERS, table) ? OWNERS[/** @type {keyof typeof OWNERS} */ (table)] : undefined;
-        if (!owner) {
-          context.report({
-            node: first,
-            message: `Table "${table}" has no owner: add it to OWNERS in eslint-rules/own-tables.js.`,
-          });
-        } else if (owner !== module) {
-          context.report({
-            node: first,
-            message: `"${table}" belongs to the ${owner} module (ADR 0001): reach it through a provider ${owner} exports.`,
-          });
-        }
+        const method = callee.property.name;
+        const namesTable =
+          TABLE_METHODS.has(method) || (CHAINED_TABLE_METHODS.has(method) && callee.object.type === 'CallExpression');
+        if (namesTable && node.arguments[0]) check(node.arguments[0]);
       },
     };
   },

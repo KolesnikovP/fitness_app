@@ -16,5 +16,6 @@ export function isEmailAddress(email: string): boolean {
   const match = ADDRESS.exec(email);
   if (!match) return false;
   const literal = match[1];
-  return literal === undefined || isIP(literal) !== 0;
+  // Node's isIP takes a zone (fe80::1%eth0), which Go's net/mail refuses.
+  return literal === undefined || (!literal.includes('%') && isIP(literal) !== 0);
 }

@@ -9,7 +9,13 @@ import { ApiError } from '../platform/http/api-error';
 import type { ImageType } from '../platform/http/upload';
 
 /** The most characters a User's name has. */
-export const MAX_NAME_CHARS = 50;
+const MAX_NAME_CHARS = 50;
+
+/** A User's avatar: an image, as uploaded. */
+export interface Avatar {
+  contentType: ImageType;
+  data: Buffer;
+}
 
 /**
  * Owns profiles: the User's name and avatar, and settings such as the Unit
@@ -60,7 +66,7 @@ export class UserService {
   }
 
   /** Sets the caller's avatar, replacing any earlier one, and returns their Profile. */
-  async setAvatar(accountId: string, contentType: ImageType, data: Buffer): Promise<Me> {
+  async setAvatar(accountId: string, { contentType, data }: Avatar): Promise<Me> {
     await this.db
       .insertInto('profile_avatars')
       .values({ account_id: accountId, content_type: contentType, data })
@@ -83,14 +89,15 @@ export class UserService {
   }
 
   /** The caller's avatar. */
-  async avatar(accountId: string): Promise<{ contentType: string; data: Buffer }> {
+  async avatar(accountId: string): Promise<Avatar> {
     const avatar = await this.db
       .selectFrom('profile_avatars')
       .select(['content_type', 'data'])
       .where('account_id', '=', accountId)
       .executeTakeFirst();
     if (!avatar) throw new ApiError(404, 'avatar_not_found', 'You have no avatar.');
-    return { contentType: avatar.content_type, data: avatar.data };
+    // Only imageType() writes content_type.
+    return { contentType: avatar.content_type as ImageType, data: avatar.data };
   }
 
   /** The caller's account and Profile; unauthorized() if their account is gone. */

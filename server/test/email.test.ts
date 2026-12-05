@@ -36,6 +36,7 @@ test.each([
   ['a@[01.2.3.4]', false],
   ['a@[ 1.2.3.4]', false],
   ['a@[IPv6:::1]', false],
+  ['a@[fe80::1%eth0]', false],
   ['a@b.[c]', false],
 ])('%j is an email address: %s', (email, want) => {
   expect(isEmailAddress(email)).toBe(want);
