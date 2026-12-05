@@ -38,12 +38,14 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, and the `ZodBody` pipe.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, and `upload.ts`, which reads an uploaded image as Go did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
 
+- Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
+- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did.
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing body or one the schema rejects is `400 invalid_json`, as in Go. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.

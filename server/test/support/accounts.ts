@@ -1,0 +1,24 @@
+import type { TestApp } from './app';
+import { uniqueEmail } from './unique-email';
+
+export interface SignedUp {
+  email: string;
+  password: string;
+  token: string;
+}
+
+/** Creates a fresh account and returns its email, password and token. */
+export async function signUp(app: TestApp): Promise<SignedUp> {
+  const email = uniqueEmail();
+  const password = 'correct-horse-battery';
+  const res = await app.http.post('/auth/signup').send({ email, password });
+  if (res.status !== 201 || typeof res.body.token !== 'string' || res.body.token === '') {
+    throw new Error(`sign up: status ${res.status}, body ${JSON.stringify(res.body)}`);
+  }
+  return { email, password, token: res.body.token };
+}
+
+/** error.code from an error response, or undefined. */
+export function errorCode(res: { body: unknown }): string | undefined {
+  return (res.body as { error?: { code?: string } } | undefined)?.error?.code;
+}
