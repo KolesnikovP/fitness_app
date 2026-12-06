@@ -13,12 +13,15 @@ import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
 import { mediaType, type MediaType } from '../platform/http/upload';
-import { trimSpace } from '../platform/http/trim-space';
+import { charCount, trimSpace } from '../platform/http/text';
 import { parseUuid } from '../platform/http/uuid';
 import type { Exercises } from './exercises';
 
 const MUSCLE_GROUPS: readonly string[] = muscleGroupSchema.options;
 const EQUIPMENT_TYPES: readonly string[] = equipmentTypeSchema.options;
+
+const isMuscleGroup = (v: string): v is MuscleGroup => MUSCLE_GROUPS.includes(v);
+const isEquipmentType = (v: string): v is EquipmentType => EQUIPMENT_TYPES.includes(v);
 
 function invalidMuscleGroup(): ApiError {
   return new ApiError(400, 'invalid_muscle_group', `muscleGroup must be one of: ${MUSCLE_GROUPS.join(', ')}.`);
@@ -27,9 +30,6 @@ function invalidMuscleGroup(): ApiError {
 function invalidEquipmentType(): ApiError {
   return new ApiError(400, 'invalid_equipment_type', `equipment type must be one of: ${EQUIPMENT_TYPES.join(', ')}.`);
 }
-
-const isMuscleGroup = (v: string): v is MuscleGroup => MUSCLE_GROUPS.includes(v);
-const isEquipmentType = (v: string): v is EquipmentType => EQUIPMENT_TYPES.includes(v);
 
 function invalidSecondaryMuscles(): ApiError {
   return new ApiError(
@@ -49,9 +49,6 @@ const MAX_NAME_CHARS = 100;
 const MAX_STEPS = 20;
 /** The most characters a step has. */
 const MAX_STEP_CHARS = 500;
-
-/** Counted in characters (code points), as Go and Postgres count them. */
-const charCount = (s: string) => [...s].length;
 
 /** Whether list holds distinct Muscle groups, none of them primary. */
 function validSecondaryMuscles(list: string[], primary: string): boolean {
@@ -234,29 +231,26 @@ export class ExerciseService implements Exercises {
 
   /** Exercises the caller may see, with when each kind of media was last set (null without one). */
   private selectVisible(callerId: string) {
-    return (
-      this.db
-        .selectFrom('exercises as e')
-        .leftJoin('exercise_media as img', (join) =>
-          join.onRef('img.exercise_id', '=', 'e.id').on('img.kind', '=', 'image'),
-        )
-        .leftJoin('exercise_media as anim', (join) =>
-          join.onRef('anim.exercise_id', '=', 'e.id').on('anim.kind', '=', 'animated_demo'),
-        )
-        .select([
-          'e.id',
-          'e.name',
-          'e.muscle_group',
-          'e.equipment_type',
-          'e.is_custom',
-          'e.secondary_muscles',
-          'e.instructions',
-          'img.updated_at as image_updated_at',
-          'anim.updated_at as animated_demo_updated_at',
-        ])
-        // Canonical, or one of the caller's own.
-        .where((eb) => eb.or([eb('e.owner_id', 'is', null), eb('e.owner_id', '=', callerId)]))
-    );
+    return this.db
+      .selectFrom('exercises as e')
+      .leftJoin('exercise_media as img', (join) =>
+        join.onRef('img.exercise_id', '=', 'e.id').on('img.kind', '=', 'image'),
+      )
+      .leftJoin('exercise_media as anim', (join) =>
+        join.onRef('anim.exercise_id', '=', 'e.id').on('anim.kind', '=', 'animated_demo'),
+      )
+      .select([
+        'e.id',
+        'e.name',
+        'e.muscle_group',
+        'e.equipment_type',
+        'e.is_custom',
+        'e.secondary_muscles',
+        'e.instructions',
+        'img.updated_at as image_updated_at',
+        'anim.updated_at as animated_demo_updated_at',
+      ])
+      .where(visibleTo(callerId));
   }
 }
 

@@ -9,3 +9,8 @@ const EDGES = new RegExp(`^${SPACE}+|${SPACE}+$`, 'g');
 export function trimSpace(s: string): string {
   return s.replace(EDGES, '');
 }
+
+/** The characters (code points) in s, as Go's utf8.RuneCountInString and Postgres's length() count them. */
+export function charCount(s: string): number {
+  return [...s].length;
+}

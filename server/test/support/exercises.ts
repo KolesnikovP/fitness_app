@@ -28,3 +28,11 @@ export async function createExercise(
   if (res.status !== 201) throw new Error(`create ${name}: status ${res.status}, body ${JSON.stringify(res.body)}`);
   return res.body as Exercise;
 }
+
+/** The Canonical exercise named name, found through GET /exercises?q=. */
+export async function canonicalExercise(app: TestApp, token: string, name: string): Promise<Exercise> {
+  const res = await app.http.get(`/exercises?q=${encodeURIComponent(name)}`).set('Authorization', `Bearer ${token}`);
+  const found = find(exercises(res), name);
+  if (!found) throw new Error(`no canonical exercise named ${name}`);
+  return found;
+}

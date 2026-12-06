@@ -1,9 +1,9 @@
 // Ported from backend/internal/exercise/media_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
-import { createExercise, exercises, find } from './support/exercises';
+import { canonicalExercise, createExercise } from './support/exercises';
 import { gif } from './support/gif';
-import { fetchFile as fetchAs } from './support/files';
+import { fetchFile } from './support/files';
 import { png } from './support/png';
 
 let app: TestApp;
@@ -11,8 +11,6 @@ beforeAll(async () => {
   app = await startApp();
 });
 afterAll(() => app.close());
-
-const fetchFile = (token: string, path: string) => fetchAs(app, token, path);
 
 const RED: [number, number, number, number] = [255, 0, 0, 255];
 
@@ -37,7 +35,7 @@ describe('ExerciseMedia', () => {
     expect(typeof url).toBe('string');
     expect(url).not.toBe('');
     expect(res.body).toHaveProperty('animatedDemoUrl', null);
-    const served = await fetchFile(token, url);
+    const served = await fetchFile(app, token, url);
     expect([served.status, served.contentType]).toEqual([200, 'image/png']);
     expect(served.data.equals(img)).toBe(true);
   });
@@ -55,7 +53,7 @@ describe('ExerciseMedia', () => {
     expect(typeof url).toBe('string');
     expect(url).not.toBe('');
     expect(res.body.imageUrl).toBe(withImage.body.imageUrl);
-    const served = await fetchFile(token, url);
+    const served = await fetchFile(app, token, url);
     expect([served.status, served.contentType]).toEqual([200, 'image/gif']);
     expect(served.data.equals(anim)).toBe(true);
 
@@ -84,8 +82,7 @@ describe('ExerciseMedia', () => {
 
   test("canonical exercises can't be changed", async () => {
     const { token } = await signUp(app);
-    const list = await app.http.get('/exercises?q=plank').set('Authorization', `Bearer ${token}`);
-    const plank = find(exercises(list), 'Plank')!;
+    const plank = await canonicalExercise(app, token, 'Plank');
 
     const res = await upload(token, plank.id, png(RED));
 
@@ -99,14 +96,14 @@ describe('ExerciseMedia', () => {
     const url = (await upload(mine.token, id, png(RED))).body.imageUrl;
 
     expect((await upload(theirs.token, id, png(RED))).status).toBe(404);
-    expect((await fetchFile(theirs.token, url)).status).toBe(404);
+    expect((await fetchFile(app, theirs.token, url)).status).toBe(404);
   });
 
   test('404s for media that was never uploaded', async () => {
     const { token } = await signUp(app);
     const { id } = await createExercise(app, token, 'Bare Move', 'abs', 'other');
 
-    expect((await fetchFile(token, `/exercises/${id}/image`)).status).toBe(404);
+    expect((await fetchFile(app, token, `/exercises/${id}/image`)).status).toBe(404);
   });
 });
 
@@ -117,7 +114,7 @@ describe('ExerciseMedia, as Go sent it', () => {
     const { id } = await createExercise(app, token, 'Cached Move', 'abs', 'other');
     const url = (await upload(token, id, gif())).body.animatedDemoUrl;
 
-    expect((await fetchFile(token, url)).cacheControl).toBe('private, max-age=31536000, immutable');
+    expect((await fetchFile(app, token, url)).cacheControl).toBe('private, max-age=31536000, immutable');
   });
 
   test('media that was never uploaded is media_not_found', async () => {

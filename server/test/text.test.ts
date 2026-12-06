@@ -1,4 +1,4 @@
-import { trimSpace } from '../src/platform/http/trim-space';
+import { charCount, trimSpace } from '../src/platform/http/text';
 
 // Go's strings.TrimSpace trims what unicode.IsSpace calls space.
 test.each([
@@ -12,4 +12,14 @@ test.each([
   ['', ''],
 ])('trims %j to %j', (input, want) => {
   expect(trimSpace(input)).toBe(want);
+});
+
+// Go's utf8.RuneCountInString: code points, so an emoji is one, not two UTF-16 units.
+test.each([
+  ['', 0],
+  ['abc', 3],
+  ['café', 4],
+  ['💪💪', 2],
+])('counts %j as %i characters', (input, want) => {
+  expect(charCount(input)).toBe(want);
 });

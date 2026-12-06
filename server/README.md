@@ -40,7 +40,7 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `trim-space.ts`, `send-immutable.ts`, and `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims and counts text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, and `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -62,11 +62,16 @@ Go is the source of truth for every behaviour. Settle a question about what it d
 
 ### Known differences from Go
 
-The shared HTTP setup still differs from Go in these ways, tracked by #128. A port doesn't fix them, and a review doesn't report them again:
+The server still differs from Go in these ways. A port doesn't fix them, and a review doesn't report them again. Tracked by #128:
 
 - JSON keys are matched case-sensitively; Go matched them regardless of case.
 - A JSON body is parsed before the guard and the handler, so a bad body is `invalid_json` before a `401`, `404` or `missing_file`.
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
+- A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
+
+Accepted, as Go's answer was a database error:
+
+- A query value whose %-escapes decode to invalid UTF-8 reads with U+FFFD in their place: `?q=%FF` finds nothing, where Postgres refused Go's raw bytes with a 500.
 
 ## Changing the schema
 

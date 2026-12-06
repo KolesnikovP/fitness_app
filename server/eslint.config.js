@@ -5,7 +5,7 @@ const ownTables = require('./eslint-rules/own-tables');
 
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
 const trimsAsGo =
-  "Trim with trimSpace (src/platform/http/trim-space.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
+  "Trim with trimSpace (src/platform/http/text.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
 
 module.exports = tseslint.config(
   { ignores: ['dist/', 'tmp/'] },

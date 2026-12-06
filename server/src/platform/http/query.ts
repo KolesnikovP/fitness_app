@@ -27,7 +27,11 @@ export function queryValue(req: Request, name: string): string {
   return '';
 }
 
-/** Go's url.QueryUnescape: "+" is a space, "%" takes two hex digits; undefined for a bad escape. */
+/**
+ * Go's url.QueryUnescape: "+" is a space, "%" takes two hex digits;
+ * undefined for a bad escape. Unlike Go, bytes that aren't UTF-8 become
+ * U+FFFD (see "Known differences from Go" in server/README.md).
+ */
 function queryUnescape(s: string): string | undefined {
   if (/%(?![0-9a-fA-F]{2})/.test(s)) return undefined;
   const bytes = Buffer.from(s.replaceAll('+', ' '), 'utf8');

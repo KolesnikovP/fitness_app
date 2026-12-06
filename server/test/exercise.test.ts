@@ -2,16 +2,13 @@
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { execSql } from './support/database';
-import { createExercise as create, exercises, find, names } from './support/exercises';
+import { canonicalExercise, createExercise, exercises, find, names } from './support/exercises';
 
 let app: TestApp;
 beforeAll(async () => {
   app = await startApp();
 });
 afterAll(() => app.close());
-
-const createExercise = (token: string, name: string, muscleGroup: string, equipmentType: string) =>
-  create(app, token, name, muscleGroup, equipmentType);
 
 const get = (token: string, path: string) => {
   const req = app.http.get(path);
@@ -21,6 +18,9 @@ const post = (token: string, path: string, body: object) => {
   const req = app.http.post(path).send(body);
   return token ? req.set('Authorization', `Bearer ${token}`) : req;
 };
+
+/** A valid create body, for tests that change one field of it. */
+const thing = { name: 'Thing', muscleGroup: 'chest', equipmentType: 'barbell' };
 
 describe('ListExercises', () => {
   test('lists the canonical library, sorted by name', async () => {
@@ -113,7 +113,7 @@ describe('CreateCustomExercise', () => {
   test('returns the new custom exercise', async () => {
     const { token } = await signUp(app);
 
-    const created = await createExercise(token, '  Landmine Press  ', 'shoulders', 'barbell');
+    const created = await createExercise(app, token, '  Landmine Press  ', 'shoulders', 'barbell');
 
     expect(created).toMatchObject({
       name: 'Landmine Press',
@@ -129,7 +129,7 @@ describe('CreateCustomExercise', () => {
   test('has no Secondary muscles or Instructions unless given', async () => {
     const { token } = await signUp(app);
 
-    const created = await createExercise(token, 'Landmine Row', 'back', 'barbell');
+    const created = await createExercise(app, token, 'Landmine Row', 'back', 'barbell');
 
     expect(created.secondaryMuscles).toEqual([]);
     expect(created.instructions).toEqual([]);
@@ -156,7 +156,7 @@ describe('CreateCustomExercise', () => {
 
   test("appears in the creator's library alongside canonical exercises", async () => {
     const { token } = await signUp(app);
-    await createExercise(token, 'Belt Squat', 'quads', 'machine');
+    await createExercise(app, token, 'Belt Squat', 'quads', 'machine');
 
     const res = await get(token, '/exercises?muscleGroup=quads&equipmentType=machine');
 
@@ -166,7 +166,7 @@ describe('CreateCustomExercise', () => {
   test('is hidden from other users', async () => {
     const mine = await signUp(app);
     const theirs = await signUp(app);
-    await createExercise(mine.token, 'Secret Sled Push', 'full_body', 'other');
+    await createExercise(app, mine.token, 'Secret Sled Push', 'full_body', 'other');
 
     const res = await get(theirs.token, '/exercises?q=sled');
 
@@ -175,14 +175,13 @@ describe('CreateCustomExercise', () => {
 
   test('search matches a percent sign literally', async () => {
     const { token } = await signUp(app);
-    await createExercise(token, '50% Pause Squat', 'quads', 'barbell');
+    await createExercise(app, token, '50% Pause Squat', 'quads', 'barbell');
 
     const res = await get(token, '/exercises?q=50%25');
 
     expect(names(exercises(res))).toEqual(['50% Pause Squat']);
   });
 
-  const thing = { name: 'Thing', muscleGroup: 'chest', equipmentType: 'barbell' };
   test.each<[string, object, string]>([
     ['blank name', { ...thing, name: '   ' }, 'invalid_name'],
     ['name over 100 characters', { ...thing, name: 'a'.repeat(101) }, 'invalid_name'],
@@ -228,8 +227,6 @@ describe('CreateCustomExercise', () => {
 
 // Not in exercise_test.go: what Go answered, found by running it.
 describe('CreateCustomExercise, as Go answered', () => {
-  const thing = { name: 'Thing', muscleGroup: 'chest', equipmentType: 'barbell' };
-
   test('reads a null list as empty', async () => {
     const { token } = await signUp(app);
 
@@ -285,7 +282,7 @@ describe('CreateCustomExercise, as Go answered', () => {
 describe('GetExercise', () => {
   test('returns a canonical exercise', async () => {
     const { token } = await signUp(app);
-    const deadlift = find(exercises(await get(token, '/exercises?q=deadlift')), 'Deadlift')!;
+    const deadlift = await canonicalExercise(app, token, 'Deadlift');
 
     const res = await get(token, `/exercises/${deadlift.id}`);
 
@@ -300,7 +297,7 @@ describe('GetExercise', () => {
 
   test("returns a canonical exercise's Secondary muscles and Instructions", async () => {
     const { token } = await signUp(app);
-    const incline = find(exercises(await get(token, '/exercises?q=incline')), 'Incline Bench Press')!;
+    const incline = await canonicalExercise(app, token, 'Incline Bench Press');
 
     const res = await get(token, `/exercises/${incline.id}`);
 
@@ -310,7 +307,7 @@ describe('GetExercise', () => {
 
   test("returns the caller's own custom exercise", async () => {
     const { token } = await signUp(app);
-    const created = await createExercise(token, 'Zercher Squat', 'quads', 'barbell');
+    const created = await createExercise(app, token, 'Zercher Squat', 'quads', 'barbell');
 
     const res = await get(token, `/exercises/${created.id}`);
 
@@ -320,7 +317,7 @@ describe('GetExercise', () => {
   test("hides another user's custom exercise", async () => {
     const mine = await signUp(app);
     const theirs = await signUp(app);
-    const created = await createExercise(mine.token, 'Private Move', 'abs', 'other');
+    const created = await createExercise(app, mine.token, 'Private Move', 'abs', 'other');
 
     const res = await get(theirs.token, `/exercises/${created.id}`);
 
@@ -338,7 +335,7 @@ describe('GetExercise', () => {
   // Not in exercise_test.go: Go's uuid.Parse read an id in any of its forms.
   test('reads an id written as 32 hex digits', async () => {
     const { token } = await signUp(app);
-    const created = await createExercise(token, 'Hex Squat', 'quads', 'barbell');
+    const created = await createExercise(app, token, 'Hex Squat', 'quads', 'barbell');
 
     const res = await get(token, `/exercises/${created.id.replaceAll('-', '').toUpperCase()}`);
 

@@ -5,7 +5,7 @@ import { sql } from 'kysely';
 
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
-import { trimSpace } from '../platform/http/trim-space';
+import { trimSpace } from '../platform/http/text';
 import type { Accounts } from './accounts';
 import { isEmailAddress } from './email';
 import { PROFILE_CREATOR, type ProfileCreator } from './profile-creator';

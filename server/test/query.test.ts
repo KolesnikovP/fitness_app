@@ -28,3 +28,8 @@ test.each([
 ])('reads %s as %j', (url, want) => {
   expect(queryValue(at(url), 'q')).toBe(want);
 });
+
+// A known difference from Go, which passed the raw byte on (server/README.md).
+test('reads an escape that is not UTF-8 as U+FFFD', () => {
+  expect(queryValue(at('/x?q=%FF'), 'q')).toBe('�');
+});
