@@ -48,8 +48,7 @@ npm run lint
 
 - Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
 - Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller.
-- Read a query parameter with `queryValue(req, name)`, never `@Query()`: Express turns a repeated parameter into an array, where Go took the first value.
-- Trim user text with `trimSpace(s)`, never `.trim()`: the two disagree on U+0085 and U+FEFF.
+- Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
@@ -59,7 +58,15 @@ npm run lint
 
 ## Porting from Go
 
-Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. Send it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. To see how a library behaves, read its source: the standard library at `$(go env GOROOT)/src/<pkg>`, a dependency at `$(go env GOMODCACHE)/<module>@<version>`, with the version from `backend/go.mod`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+
+### Known differences from Go
+
+The shared HTTP setup still differs from Go in these ways, tracked by #128. A port doesn't fix them, and a review doesn't report them again:
+
+- JSON keys are matched case-sensitively; Go matched them regardless of case.
+- A JSON body is parsed before the guard and the handler, so a bad body is `invalid_json` before a `401`, `404` or `missing_file`.
+- JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
 
 ## Changing the schema
 
