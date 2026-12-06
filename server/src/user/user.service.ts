@@ -6,6 +6,7 @@ import { ACCOUNTS, type Accounts } from '../auth/accounts';
 import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
+import { charCount, trimSpace } from '../platform/http/text';
 import type { ImageType } from '../platform/http/upload';
 
 /** The most characters a User's name has. */
@@ -46,9 +47,8 @@ export class UserService {
     // undefined leaves the name alone; null clears it.
     let name: string | null | undefined;
     if (nameSent !== undefined) {
-      name = nameSent.trim() || null;
-      // Counted in characters (code points), as Go and Postgres count them.
-      if (name !== null && [...name].length > MAX_NAME_CHARS) {
+      name = trimSpace(nameSent) || null;
+      if (name !== null && charCount(name) > MAX_NAME_CHARS) {
         throw new ApiError(400, 'name_too_long', `Names must be ${MAX_NAME_CHARS} characters or fewer.`);
       }
     }

@@ -95,19 +95,36 @@ export function readUploadedFile(req: Request): Promise<Buffer> {
 /** The content types an uploaded image may be. */
 export type ImageType = 'image/png' | 'image/jpeg' | 'image/webp';
 
+/** The content types an uploaded file may be: an image, or an animated GIF. */
+export type MediaType = ImageType | 'image/gif';
+
 /**
- * The content type of an uploaded image, sniffed from its bytes as Go's
- * http.DetectContentType sniffed it: a PNG, JPEG or WebP image. Anything
- * else is unsupported_media_type.
+ * The content type of an uploaded file, sniffed from its bytes as Go's
+ * http.DetectContentType sniffed it, if it is a PNG, JPEG, WebP or GIF image.
  */
-export function imageType(data: Buffer): ImageType {
+export function mediaType(data: Buffer): MediaType | undefined {
   if (startsWith(data, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
   if (startsWith(data, 0, [0xff, 0xd8, 0xff])) return 'image/jpeg';
   // "RIFF", four bytes of length, then "WEBPVP".
   if (startsWith(data, 0, [...Buffer.from('RIFF')]) && startsWith(data, 8, [...Buffer.from('WEBPVP')])) {
     return 'image/webp';
   }
-  throw new ApiError(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image.');
+  if (startsWith(data, 0, [...Buffer.from('GIF87a')]) || startsWith(data, 0, [...Buffer.from('GIF89a')])) {
+    return 'image/gif';
+  }
+  return undefined;
+}
+
+/**
+ * The content type of an uploaded image: a PNG, JPEG or WebP image, sniffed
+ * as mediaType() sniffs it. Anything else is unsupported_media_type.
+ */
+export function imageType(data: Buffer): ImageType {
+  const type = mediaType(data);
+  if (type === undefined || type === 'image/gif') {
+    throw new ApiError(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image.');
+  }
+  return type;
 }
 
 function startsWith(data: Buffer, offset: number, bytes: number[]): boolean {

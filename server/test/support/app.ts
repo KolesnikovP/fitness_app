@@ -17,6 +17,8 @@ export const TEST_TOKEN_TTL_MS = 60 * 60 * 1000;
 export interface TestApp {
   /** Sends requests to the app: `app.http.get('/healthz')`. */
   http: supertest.Agent;
+  /** A provider another module exports, as that module would inject it. */
+  get<T>(token: symbol): T;
   close(): Promise<void>;
 }
 
@@ -57,6 +59,7 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
 
   return {
     http: supertest.agent(nest.getHttpServer()),
+    get: <T>(token: symbol) => nest.get<T>(token, { strict: false }),
     close: () => nest.close(),
   };
 }

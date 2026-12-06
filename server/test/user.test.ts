@@ -131,3 +131,13 @@ describe('ProfileName', () => {
     expect((await getMe(theirs.token)).body.name).toBe(theirLocal);
   });
 });
+
+// Not in user_test.go: Go's strings.TrimSpace, which takes U+0085 as space.
+test('a name of only U+0085 clears it, as Go trimmed it', async () => {
+  const local = uniqueLocalPart();
+  const { token } = await signUpAs(local);
+
+  const res = await patchMe(token, { name: '\u0085' });
+
+  expect([res.status, res.body.name]).toEqual([200, local]);
+});

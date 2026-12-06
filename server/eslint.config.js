@@ -4,6 +4,8 @@ const tseslint = require('typescript-eslint');
 const ownTables = require('./eslint-rules/own-tables');
 
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
+const trimsAsGo =
+  "Trim with trimSpace (src/platform/http/text.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
 
 module.exports = tseslint.config(
   { ignores: ['dist/', 'tmp/'] },
@@ -41,8 +43,25 @@ module.exports = tseslint.config(
               importNamePattern: 'Exception$',
               message: 'Throw ApiError (src/platform/http/api-error.ts), never a Nest HttpException.',
             },
+            {
+              regex: '^@nestjs/common$',
+              importNames: ['Query'],
+              message:
+                "Read a query parameter with queryValue (src/platform/http/query.ts), as Go's r.URL.Query().Get did: Express turns a repeated one into an array.",
+            },
           ],
         },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { property: 'trim', message: trimsAsGo },
+        { property: 'trimStart', message: trimsAsGo },
+        { property: 'trimEnd', message: trimsAsGo },
       ],
     },
   },

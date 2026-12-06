@@ -5,6 +5,7 @@ import { sql } from 'kysely';
 
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
+import { trimSpace } from '../platform/http/text';
 import type { Accounts } from './accounts';
 import { isEmailAddress } from './email';
 import { PROFILE_CREATOR, type ProfileCreator } from './profile-creator';
@@ -33,7 +34,7 @@ export class AuthService implements Accounts {
 
   /** Creates an account and its Profile, and returns a token for it. */
   async signUp(rawEmail: string, password: string): Promise<AuthResponse> {
-    const email = rawEmail.trim();
+    const email = trimSpace(rawEmail);
     if (!isEmailAddress(email)) {
       throw new ApiError(400, 'invalid_email', 'Enter a valid email address.');
     }
@@ -73,7 +74,7 @@ export class AuthService implements Accounts {
     const row = await this.db
       .selectFrom('accounts')
       .select(['id', 'email', 'password_hash'])
-      .where(sql<string>`lower(email)`, '=', sql<string>`lower(${email.trim()})`)
+      .where(sql<string>`lower(email)`, '=', sql<string>`lower(${trimSpace(email)})`)
       .executeTakeFirst();
     const matches = await bcrypt.compare(password, row?.password_hash ?? dummyHash);
     if (!row || !matches) {

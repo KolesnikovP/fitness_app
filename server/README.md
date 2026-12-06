@@ -40,14 +40,17 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, and `upload.ts`, which reads an uploaded image as Go did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims and counts text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, and `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
 
 - Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
-- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did.
+- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller.
+- Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
+- Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
+- Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
@@ -55,7 +58,20 @@ npm run lint
 
 ## Porting from Go
 
-Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. Send it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. To see how a library behaves, read its source: the standard library at `$(go env GOROOT)/src/<pkg>`, a dependency at `$(go env GOMODCACHE)/<module>@<version>`, with the version from `backend/go.mod`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+
+### Known differences from Go
+
+The server still differs from Go in these ways. A port doesn't fix them, and a review doesn't report them again. Tracked by #128:
+
+- JSON keys are matched case-sensitively; Go matched them regardless of case.
+- A JSON body is parsed before the guard and the handler, so a bad body is `invalid_json` before a `401`, `404` or `missing_file`.
+- JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
+- A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
+
+Accepted, as Go's answer was a database error:
+
+- A query value whose %-escapes decode to invalid UTF-8 reads with U+FFFD in their place: `?q=%FF` finds nothing, where Postgres refused Go's raw bytes with a 500.
 
 ## Changing the schema
 
@@ -64,4 +80,4 @@ Go is the source of truth for every behaviour. Settle a question about what it d
 
 ## Tests
 
-Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first.
+Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first. `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.

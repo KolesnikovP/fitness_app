@@ -1,6 +1,7 @@
 // Ported from backend/internal/user/avatar_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
+import { fetchFile } from './support/files';
 import { png } from './support/png';
 
 let app: TestApp;
@@ -18,20 +19,6 @@ function upload(token: string, data: Buffer) {
   return token ? req.set('Authorization', `Bearer ${token}`) : req;
 }
 
-/** GETs path and returns its status, content type and bytes. */
-async function fetchFile(token: string, path: string) {
-  const res = await app.http
-    .get(path)
-    .set('Authorization', `Bearer ${token}`)
-    .buffer(true)
-    .parse((stream, done) => {
-      const parts: Buffer[] = [];
-      stream.on('data', (part: Buffer) => parts.push(part));
-      stream.on('end', () => done(null, Buffer.concat(parts)));
-    });
-  return { status: res.status, contentType: res.headers['content-type'], data: res.body as Buffer };
-}
-
 const getMe = (token: string) => app.http.get('/users/me').set('Authorization', `Bearer ${token}`);
 
 describe('Avatar', () => {
@@ -41,7 +28,7 @@ describe('Avatar', () => {
     const res = await getMe(token);
 
     expect(res.body).toHaveProperty('avatarUrl', null);
-    expect((await fetchFile(token, '/users/me/avatar')).status).toBe(404);
+    expect((await fetchFile(app, token, '/users/me/avatar')).status).toBe(404);
   });
 
   test('an uploaded avatar is served back from avatarUrl', async () => {
@@ -55,7 +42,7 @@ describe('Avatar', () => {
     expect(typeof url).toBe('string');
     expect(url).not.toBe('');
     expect((await getMe(token)).body.avatarUrl).toBe(url);
-    const served = await fetchFile(token, url);
+    const served = await fetchFile(app, token, url);
     expect([served.status, served.contentType]).toEqual([200, 'image/png']);
     expect(served.data.equals(avatar)).toBe(true);
   });
@@ -68,7 +55,7 @@ describe('Avatar', () => {
     const res = await upload(token, second);
 
     expect(res.body.avatarUrl).not.toBe(first);
-    expect((await fetchFile(token, res.body.avatarUrl)).data.equals(second)).toBe(true);
+    expect((await fetchFile(app, token, res.body.avatarUrl)).data.equals(second)).toBe(true);
   });
 
   test('a removed avatar is gone', async () => {
@@ -78,7 +65,7 @@ describe('Avatar', () => {
     const res = await app.http.delete('/users/me/avatar').set('Authorization', `Bearer ${token}`);
 
     expect([res.status, res.body.avatarUrl]).toEqual([200, null]);
-    expect((await fetchFile(token, '/users/me/avatar')).status).toBe(404);
+    expect((await fetchFile(app, token, '/users/me/avatar')).status).toBe(404);
   });
 
   test('each User sees only their own avatar', async () => {
@@ -86,7 +73,7 @@ describe('Avatar', () => {
     const theirs = await signUp(app);
     await upload(mine.token, png(RED));
 
-    expect((await fetchFile(theirs.token, '/users/me/avatar')).status).toBe(404);
+    expect((await fetchFile(app, theirs.token, '/users/me/avatar')).status).toBe(404);
   });
 
   test('rejects files that are not PNG, JPEG or WebP', async () => {
@@ -161,7 +148,7 @@ describe('uploads', () => {
       .send(body);
 
     expect(res.status).toBe(200);
-    expect((await fetchFile(token, res.body.avatarUrl)).data.equals(avatar)).toBe(true);
+    expect((await fetchFile(app, token, res.body.avatarUrl)).data.equals(avatar)).toBe(true);
   });
 
   test('rejects an empty file', async () => {
