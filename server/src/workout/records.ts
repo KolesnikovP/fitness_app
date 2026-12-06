@@ -17,7 +17,8 @@
 import type { Best, Bests, BestSet, RecordTier, WeightUnit } from '@fitness/contracts';
 
 import { goTime } from '../platform/http/time';
-import { compare, estimated1RM, inUnit, kgOf } from './stats';
+import { compare } from '../platform/http/text';
+import { estimated1RM, inUnit, kgOf } from './stats';
 
 /** A Set's Estimated 1RM beats every earlier one. */
 export const KIND_ESTIMATED_1RM = 'estimated1RM';

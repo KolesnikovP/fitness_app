@@ -1,3 +1,6 @@
+// Go's time.LoadLocation and wall clocks, through Intl: what workout names
+// Sessions and counts Streaks by, and the user module reads timeZone with.
+
 /** A time zone to read wall clocks in: an IANA name, or undefined for the server's own (Go's time.Local). */
 export interface Location {
   readonly timeZone: string | undefined;

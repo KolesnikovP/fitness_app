@@ -113,6 +113,27 @@ describe.each([
     await wantCounts(await counts(app, token, 'America/Chicago'), 2, 0, 2);
   });
 
+  // Not in counts_test.go: CODING_STANDARDS.md asks for a zone ahead of UTC
+  // as well as one behind.
+  test('weeks start on Monday where the User is, ahead of UTC too', async () => {
+    const { token } = await signUp(app);
+    // 23:30 UTC on the Sunday before this week's Monday in UTC, which in Rome
+    // is already that Monday, and noon on the Monday two weeks before it. In
+    // Rome this week has a workout and last week none; in UTC last week has
+    // the first workout.
+    const utcNow = new Date(now);
+    const monday = Date.UTC(
+      utcNow.getUTCFullYear(),
+      utcNow.getUTCMonth(),
+      utcNow.getUTCDate() - ((utcNow.getUTCDay() + 6) % 7),
+    );
+    await finishAt(await logWorkout(app, token, 'Back Squat', 100, 5), monday - 30 * MINUTE);
+    await finishAt(await logWorkout(app, token, 'Back Squat', 100, 5), monday - 14 * DAY + 12 * HOUR);
+
+    await wantCounts(await counts(app, token, 'UTC'), 2, 0, 2);
+    await wantCounts(await counts(app, token, 'Europe/Rome'), 2, 0, 1);
+  });
+
   test('rejects an unknown time zone', async () => {
     const { token } = await signUp(app);
 

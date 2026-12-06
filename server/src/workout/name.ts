@@ -1,6 +1,6 @@
 // Ported from backend/internal/workout/name.go.
 import { charCount } from '../platform/http/text';
-import { loadLocation, type Location, UTC, wallClock, weekdayName } from './time-zone';
+import { loadLocation, type Location, UTC, wallClock, weekdayName } from '../platform/time-zone';
 
 /** The most characters a Session name has. */
 export const MAX_NAME_CHARS = 60;

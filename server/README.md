@@ -70,7 +70,7 @@ The server still differs from Go in these ways. A port doesn't fix them, and a r
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
 - A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
 - A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
-- A time zone name (`timeZone`) is looked up in ICU, not the tz database's files: a name in another case is refused as in Go, except for an alias (`us/eastern` is taken), and `POST /workouts/sessions` reads a chunked empty body as no body, where Go refused it as `invalid_json`.
+- A time zone name (`timeZone`) is looked up in Node's ICU, not Go's tz database, so the names taken follow ICU's version: some Go refused are taken (`US/Pacific-New`), and a name in another case is refused as in Go except for an alias (`us/eastern` is taken). Separately, `POST /workouts/sessions` reads a chunked empty body as no body, where Go refused it as `invalid_json`.
 
 Accepted, as Go's answer was a database error:
 

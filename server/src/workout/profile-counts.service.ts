@@ -6,7 +6,7 @@ import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { personalRecords } from './personal-records';
 import { listFinishedExerciseIds, listFinishedTimes } from './queries';
-import { type Location, wallClock } from './time-zone';
+import { type Location, wallClock } from '../platform/time-zone';
 import type { Workouts } from './workouts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

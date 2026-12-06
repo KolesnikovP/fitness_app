@@ -29,7 +29,7 @@ import { unauthorized } from '../auth/auth.guard';
 import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../platform/db/database';
 import { ApiError } from '../platform/http/api-error';
-import { charCount, trimSpace } from '../platform/http/text';
+import { charCount, compare, trimSpace } from '../platform/http/text';
 import { goTime } from '../platform/http/time';
 import { parseUuid } from '../platform/http/uuid';
 import { type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
@@ -38,7 +38,7 @@ import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
 import { personalRecords } from './personal-records';
 import * as q from './queries';
 import { bestEstimated1RM, bestsOf, bySession, type RecordSet, recordsBySession, repRecordsOf } from './records';
-import { compare, estimated1RM, inUnit, kgOf, type LoggedSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
+import { estimated1RM, inUnit, kgOf, type LoggedSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
 
 // Limits matching the session_sets CHECK constraints.
 const MAX_WEIGHT = 9999.99;
@@ -49,8 +49,8 @@ const MAX_RPE = 10;
 /** The program module's most Target sets a slot plans. */
 const MAX_TARGET_SETS = 20;
 
-export const sessionNotFound = () => new ApiError(404, 'session_not_found', 'Workout not found.');
-export const exerciseNotFound = () => new ApiError(404, 'exercise_not_found', 'Exercise not found.');
+const sessionNotFound = () => new ApiError(404, 'session_not_found', 'Workout not found.');
+const exerciseNotFound = () => new ApiError(404, 'exercise_not_found', 'Exercise not found.');
 const routineNotFound = () => new ApiError(404, 'routine_not_found', 'Routine not found.');
 const sessionExerciseNotFound = () =>
   new ApiError(404, 'session_exercise_not_found', "That exercise isn't in this workout.");
@@ -153,24 +153,24 @@ function plannedSets(sets: SessionSet[]): SessionSet[] {
 
 /** A Go RFC 3339 time, as Go's time.Parse(time.RFC3339, s) read one, in nanoseconds since the epoch; undefined if it isn't one. */
 export function parseRfc3339(s: string): bigint | undefined {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:[.,](\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))$/.exec(
-    s,
-  );
+  // As Go 1.26 parses it: its strict checks are off, so it takes a one-digit
+  // hour, a comma before the fraction, any number of fraction digits (keeping
+  // nine), and an offset up to 24:60; but T and Z only in upper case.
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d+))?(?:(Z)|([+-])(\d{2}):(\d{2}))$/.exec(s);
   if (!m) return undefined;
   const [, year, month, day, hour, minute, second, fraction, z, sign, offsetHour, offsetMinute] = m;
   const [y, mo, d, h, mi, sec] = [year, month, day, hour, minute, second].map(Number);
   const daysIn = new Date(Date.UTC(y, mo, 0)).getUTCDate();
   if (mo < 1 || mo > 12 || d < 1 || d > daysIn || h > 23 || mi > 59 || sec > 59) return undefined;
-  if (fraction !== undefined && fraction.length > 9) return undefined;
   let offsetMinutes = 0;
   if (z === undefined) {
-    if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) return undefined;
+    if (Number(offsetHour) > 24 || Number(offsetMinute) > 60) return undefined;
     offsetMinutes = (sign === '-' ? -1 : 1) * (Number(offsetHour) * 60 + Number(offsetMinute));
   }
   const utc = new Date(0);
   utc.setUTCFullYear(y, mo - 1, d);
   utc.setUTCHours(h, mi, sec, 0);
-  const nanos = BigInt((fraction ?? '').padEnd(9, '0') || '0');
+  const nanos = BigInt((fraction ?? '').slice(0, 9).padEnd(9, '0'));
   return (BigInt(utc.getTime()) - BigInt(offsetMinutes) * 60_000n) * 1_000_000n + nanos;
 }
 
@@ -639,7 +639,7 @@ export class WorkoutService {
    * The caller's Session id with its exercises and Sets, and its stats once
    * finished; undefined when the caller has no such Session.
    */
-  async loadSession(callerId: string, id: string): Promise<Session | undefined> {
+  private async loadSession(callerId: string, id: string): Promise<Session | undefined> {
     const row = await q.getSession(this.db, id, callerId);
     if (!row) return undefined;
     const exerciseRows = await q.listSessionExercises(this.db, id);

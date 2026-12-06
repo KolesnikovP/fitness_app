@@ -9,7 +9,7 @@ import { queryValue } from '../platform/http/query';
 import { sendImmutable } from '../platform/http/send-immutable';
 import { imageType, readUploadedFile } from '../platform/http/upload';
 import { ZodBody } from '../platform/http/zod-body';
-import { loadLocation } from '../workout/time-zone';
+import { loadLocation } from '../platform/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
 

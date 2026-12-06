@@ -1,6 +1,7 @@
 // Ported from backend/internal/workout/queries.sql, a function a query. Each
 // takes the Database or a transaction; weights and RPEs are read as float8,
 // as Go read them, and times as microseconds since the epoch, for goTime().
+import type { WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
@@ -15,11 +16,11 @@ const nullableFloat8 = (column: string) => sql<number | null>`${sql.ref(column)}
 const nullableEpochMicros = (column: string) =>
   sql<string | null>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
 
-/** Postgres's now(): the time the transaction started, which a Session started in it starts at, in milliseconds. */
+/** Postgres's now(): the time the transaction started, which a Session started in it starts at, in milliseconds, cut, not rounded, so a name never comes from a later part of the day. */
 export async function transactionTime(db: Queries): Promise<number> {
-  const { rows } = await sql<{ now: string }>`SELECT (extract(epoch from now()) * 1000)::bigint::text AS now`.execute(
-    db,
-  );
+  const { rows } = await sql<{
+    now: string;
+  }>`SELECT floor(extract(epoch from now()) * 1000)::bigint::text AS now`.execute(db);
   return Number(rows[0].now);
 }
 
@@ -428,6 +429,7 @@ export function listSetsOfSessions(db: Queries, sessionIds: string[]) {
     .where('s.set_type', '<>', 'warmup')
     .orderBy('s.created_at')
     .orderBy('s.id')
+    .$narrowType<{ weight_unit: WeightUnit }>()
     .execute();
 }
 
@@ -538,5 +540,6 @@ export function listLastTimeSets(db: Queries, accountId: string, exerciseIds: st
     ])
     .orderBy('s.created_at')
     .orderBy('s.id')
+    .$narrowType<{ weight_unit: WeightUnit }>()
     .execute();
 }
