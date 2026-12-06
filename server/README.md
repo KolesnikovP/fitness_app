@@ -40,7 +40,7 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims and counts text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, and `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims and counts text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -54,6 +54,7 @@ npm run lint
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
+- Send a timestamp as `goTime(micros)`, reading the column as microseconds since the epoch (`extract(epoch from col) * 1000000`): Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold.
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Two exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), and `updated_at` columns use the database's `now()`.
 
 ## Porting from Go
@@ -67,6 +68,7 @@ The server still differs from Go in these ways. A port doesn't fix them, and a r
 - JSON keys are matched case-sensitively; Go matched them regardless of case.
 - A JSON body is parsed before the guard and the handler, so a bad body is `invalid_json` before a `401`, `404` or `missing_file`.
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
+- A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
 - A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
 
 Accepted, as Go's answer was a database error:
