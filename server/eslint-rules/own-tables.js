@@ -2,7 +2,8 @@
 // ADR 0001: each module owns its tables, and no query names another
 // module's. This rule checks the table names Kysely queries are built from.
 // Only string literals are checked, not raw sql`...` or a computed name:
-// write table names as literals in Kysely calls.
+// write table names as literals in Kysely calls. A name the file defines with
+// with() or withRecursive() is a common table expression, not a table.
 
 /** Each table's owner, as the Go migrations' comments name it. */
 const OWNERS = {
@@ -46,6 +47,9 @@ const TABLE_METHODS = new Set([
  */
 const CHAINED_TABLE_METHODS = new Set(['from', 'using']);
 
+/** Methods whose first argument names a common table expression, as "name" or "name(columns)". */
+const CTE_METHODS = new Set(['with', 'withRecursive', 'withMaterialized', 'withNotMaterialized']);
+
 /** @type {import('eslint').Rule.RuleModule} */
 const rule = {
   meta: {
@@ -57,6 +61,12 @@ const rule = {
     const fileModule = /(?:^|\/)src\/([^/]+)\//.exec(context.filename.replaceAll('\\', '/'))?.[1];
     if (!fileModule) return {};
 
+    /** Names the file's with() calls define. */
+    const cteNames = new Set();
+    /** Table-naming arguments, checked once every with() in the file is known. */
+    /** @type {import('estree').Node[]} */
+    const named = [];
+
     /** @param {import('estree').Node} node */
     const check = (node) => {
       if (node.type === 'ArrayExpression') {
@@ -66,6 +76,7 @@ const rule = {
       if (node.type !== 'Literal' || typeof node.value !== 'string') return;
 
       const table = node.value.split(/\s+as\s+/)[0].trim();
+      if (cteNames.has(table)) return;
       const owner = Object.hasOwn(OWNERS, table) ? OWNERS[/** @type {keyof typeof OWNERS} */ (table)] : undefined;
       if (!owner) {
         context.report({
@@ -85,9 +96,16 @@ const rule = {
         const callee = node.callee;
         if (callee.type !== 'MemberExpression' || callee.property.type !== 'Identifier') return;
         const method = callee.property.name;
+        const first = node.arguments[0];
+        if (CTE_METHODS.has(method) && first?.type === 'Literal' && typeof first.value === 'string') {
+          cteNames.add(first.value.split('(')[0].trim());
+        }
         const namesTable =
           TABLE_METHODS.has(method) || (CHAINED_TABLE_METHODS.has(method) && callee.object.type === 'CallExpression');
-        if (namesTable && node.arguments[0]) check(node.arguments[0]);
+        if (namesTable && first) named.push(first);
+      },
+      'Program:exit'() {
+        for (const node of named) check(node);
       },
     };
   },

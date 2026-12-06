@@ -51,11 +51,11 @@ npm run lint
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold.
-- Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Two exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), and `updated_at` columns use the database's `now()`.
+- Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
 
 ## Porting from Go
 
@@ -70,6 +70,7 @@ The server still differs from Go in these ways. A port doesn't fix them, and a r
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
 - A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
 - A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
+- A time zone name (`timeZone`) is looked up in ICU, not the tz database's files: a name in another case is refused as in Go, except for an alias (`us/eastern` is taken), and `POST /workouts/sessions` reads a chunked empty body as no body, where Go refused it as `invalid_json`.
 
 Accepted, as Go's answer was a database error:
 

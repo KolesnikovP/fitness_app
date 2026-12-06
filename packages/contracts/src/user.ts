@@ -34,3 +34,16 @@ export const updateMeSchema = z.strictObject({
 });
 
 export type UpdateMe = z.infer<typeof updateMeSchema>;
+
+/**
+ * The reply to GET /users/me/counts: the counts on the User's Profile. Their
+ * finished Sessions, the Personal records those set, and their Streak, in
+ * weeks.
+ */
+export const profileCountsSchema = z.strictObject({
+  workouts: z.number().int(),
+  personalRecords: z.number().int(),
+  streak: z.number().int(),
+});
+
+export type ProfileCounts = z.infer<typeof profileCountsSchema>;
