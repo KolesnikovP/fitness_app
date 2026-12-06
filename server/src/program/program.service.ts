@@ -7,7 +7,7 @@ import { type Database, InjectDatabase } from '../platform/db/database';
 import type { DB } from '../platform/db/schema';
 import { ApiError } from '../platform/http/api-error';
 import { charCount, trimSpace } from '../platform/http/text';
-import { goTime } from '../platform/http/time';
+import { epochMicros, goTime } from '../platform/http/time';
 import { parseUuid } from '../platform/http/uuid';
 import type { RoutineInput, Routines, SlotInput } from './routines';
 
@@ -68,9 +68,6 @@ export function toRoutineInput(body: SaveRoutine): RoutineInput {
   return { name: body.name ?? '', slots };
 }
 
-/** The microseconds of a timestamptz column, for goTime(). */
-const epochMicros = (column: string) => sql<string>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
-
 type Queries = Kysely<DB> | Transaction<DB>;
 
 /**
@@ -124,7 +121,7 @@ export class ProgramService implements Routines {
       await addSlots(trx, routine.id, valid.slots);
       return routine.id;
     });
-    return this.reload(callerId, id);
+    return this.requireRoutine(callerId, id);
   }
 
   async routineNames(callerId: string, ids: string[]): Promise<Map<string, string>> {
@@ -158,7 +155,7 @@ export class ProgramService implements Routines {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
-      updatedAt: goTime(BigInt(row.updated_at)),
+      updatedAt: goTime(row.updated_at),
       exerciseNames: namesByRoutine.get(row.id) ?? [],
     }));
   }
@@ -183,7 +180,7 @@ export class ProgramService implements Routines {
       await trx.deleteFrom('exercise_slots').where('routine_id', '=', id).execute();
       await addSlots(trx, id, valid.slots);
     });
-    return this.reload(callerId, id);
+    return this.requireRoutine(callerId, id);
   }
 
   /** Deletes the caller's Routine id; Sessions started from it are kept. Reports whether there was one. */
@@ -197,6 +194,46 @@ export class ProgramService implements Routines {
       .where('p.account_id', '=', callerId)
       .executeTakeFirst();
     return result.numDeletedRows > 0n;
+  }
+
+  /** The caller's Routine id, or routine_not_found, as for one just saved and deleted since, as in Go. */
+  async requireRoutine(callerId: string, id: string): Promise<Routine> {
+    const routine = await this.getRoutine(callerId, id);
+    if (!routine) throw routineNotFound();
+    return routine;
+  }
+
+  async getRoutine(callerId: string, id: string): Promise<Routine | undefined> {
+    const row = await this.ownRoutines(this.db, callerId)
+      .select(['r.id', 'r.name', epochMicros('r.updated_at').as('updated_at')])
+      .where('r.id', '=', id)
+      .executeTakeFirst();
+    if (!row) return undefined;
+    const slots = await this.slotsOf([id]);
+    const names = await this.exercises.exerciseNames(
+      callerId,
+      slots.flatMap((slot) => [slot.exercise_id, ...slot.substitute_ids]),
+    );
+    const nameOf = (exerciseId: string) => names.get(exerciseId) ?? '';
+    return {
+      id: row.id,
+      name: row.name,
+      updatedAt: goTime(row.updated_at),
+      slots: slots.map((slot) => ({
+        id: slot.id,
+        exerciseId: slot.exercise_id,
+        name: nameOf(slot.exercise_id),
+        targetSets: slot.target_sets,
+        targetReps: slot.target_reps,
+        targetWeight: slot.target_weight,
+        // The table's CHECK constraint holds it to kg or lb.
+        weightUnit: weightUnitSchema.parse(slot.target_weight_unit),
+        restSeconds: slot.rest_seconds,
+        note: slot.note,
+        supersetGroup: slot.superset_group,
+        substitutes: slot.substitute_ids.map((exerciseId) => ({ exerciseId, name: nameOf(exerciseId) })),
+      })),
+    };
   }
 
   /** The caller's Routines, as r. */
@@ -229,46 +266,6 @@ export class ProgramService implements Routines {
       .orderBy('routine_id')
       .orderBy('position')
       .execute();
-  }
-
-  /** The Routine just saved; routine_not_found if it was deleted since, as in Go. */
-  private async reload(callerId: string, id: string): Promise<Routine> {
-    const routine = await this.getRoutine(callerId, id);
-    if (!routine) throw routineNotFound();
-    return routine;
-  }
-
-  async getRoutine(callerId: string, id: string): Promise<Routine | undefined> {
-    const row = await this.ownRoutines(this.db, callerId)
-      .select(['r.id', 'r.name', epochMicros('r.updated_at').as('updated_at')])
-      .where('r.id', '=', id)
-      .executeTakeFirst();
-    if (!row) return undefined;
-    const slots = await this.slotsOf([id]);
-    const names = await this.exercises.exerciseNames(
-      callerId,
-      slots.flatMap((slot) => [slot.exercise_id, ...slot.substitute_ids]),
-    );
-    const nameOf = (exerciseId: string) => names.get(exerciseId) ?? '';
-    return {
-      id: row.id,
-      name: row.name,
-      updatedAt: goTime(BigInt(row.updated_at)),
-      slots: slots.map((slot) => ({
-        id: slot.id,
-        exerciseId: slot.exercise_id,
-        name: nameOf(slot.exercise_id),
-        targetSets: slot.target_sets,
-        targetReps: slot.target_reps,
-        targetWeight: slot.target_weight,
-        // The table's CHECK constraint holds it to kg or lb.
-        weightUnit: weightUnitSchema.parse(slot.target_weight_unit),
-        restSeconds: slot.rest_seconds,
-        note: slot.note,
-        supersetGroup: slot.superset_group,
-        substitutes: slot.substitute_ids.map((exerciseId) => ({ exerciseId, name: nameOf(exerciseId) })),
-      })),
-    };
   }
 
   /**
@@ -345,7 +342,8 @@ async function addSlots(trx: Transaction<DB>, routineId: string, slots: SlotInpu
         exercise_id: slot.exerciseId,
         target_sets: slot.targetSets,
         target_reps: slot.targetReps,
-        target_weight: slot.targetWeight,
+        // As float8, as Go sent it: numeric(7, 2) rounds a float8 and its shortest text differently.
+        target_weight: sql<string>`${slot.targetWeight}::float8`,
         target_weight_unit: slot.weightUnit,
         rest_seconds: slot.restSeconds,
         note: slot.note,

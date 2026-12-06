@@ -1,3 +1,5 @@
+import { type RawBuilder, sql } from 'kysely';
+
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** The server's offset from UTC at date, in minutes east. */
@@ -7,10 +9,11 @@ const localOffset = (date: Date) => -date.getTimezoneOffset();
  * An instant, given in microseconds since the Unix epoch, as Go's time.Time
  * marshalled a timestamptz that pgx read: RFC 3339 in the server's time
  * zone, with the microseconds and no trailing zeros, and Z for UTC. Postgres
- * keeps microseconds that a JS Date would drop, so read the column as
- * microseconds. offset is for tests.
+ * keeps microseconds that a JS Date would drop, so read the column with
+ * epochMicros(). offset is for tests.
  */
-export function goTime(micros: bigint, offset: (date: Date) => number = localOffset): string {
+export function goTime(epochMicros: string | bigint, offset: (date: Date) => number = localOffset): string {
+  const micros = BigInt(epochMicros);
   const seconds = micros / 1_000_000n - (micros % 1_000_000n < 0n ? 1n : 0n);
   const fraction = Number(micros - seconds * 1_000_000n);
   const ms = Number(seconds) * 1000;
@@ -26,3 +29,7 @@ export function goTime(micros: bigint, offset: (date: Date) => number = localOff
     `${digits === '' ? '' : `.${digits}`}${zone}`
   );
 }
+
+/** A timestamptz column as microseconds since the Unix epoch, exactly, for goTime(): `epochMicros('r.updated_at').as('updated_at')`. */
+export const epochMicros = (column: string): RawBuilder<string> =>
+  sql<string>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;

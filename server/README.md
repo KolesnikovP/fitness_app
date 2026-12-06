@@ -54,7 +54,7 @@ npm run lint
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
-- Send a timestamp as `goTime(micros)`, reading the column as microseconds since the epoch (`extract(epoch from col) * 1000000`): Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold.
+- Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold.
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Two exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), and `updated_at` columns use the database's `now()`.
 
 ## Porting from Go

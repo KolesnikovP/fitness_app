@@ -31,10 +31,8 @@ export class ProgramController {
   }
 
   @Get(':id')
-  async get(@AccountId() callerId: string, @Param('id') id: string): Promise<Routine> {
-    const routine = await this.program.getRoutine(callerId, routineId(id));
-    if (!routine) throw routineNotFound();
-    return routine;
+  get(@AccountId() callerId: string, @Param('id') id: string): Promise<Routine> {
+    return this.program.requireRoutine(callerId, routineId(id));
   }
 
   /** Replaces a Routine's name and slots. */

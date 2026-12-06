@@ -347,6 +347,18 @@ describe('RoutineBodies', () => {
     expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
   });
 
+  test('rounds a target weight to the hundredth as Go did, through float8', async () => {
+    const { token } = await signUp(app);
+
+    // Rounded from its text, this double would store 2.00; Go sent it as float8, which stores 2.01.
+    const res = await send('post', token, '/routines', {
+      name: 'R',
+      slots: [{ ...(await slot(token, 'Deadlift')), targetWeight: 2.0049999999999995 }],
+    });
+
+    expect(objects(res.body, 'slots')[0].targetWeight).toBe(2.01);
+  });
+
   test('reads a null slot as an empty one, whose missing exercise is not found', async () => {
     const { token } = await signUp(app);
 
