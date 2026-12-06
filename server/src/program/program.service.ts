@@ -74,7 +74,7 @@ const epochMicros = (column: string) => sql<string>`(extract(epoch from ${sql.re
 type Queries = Kysely<DB> | Transaction<DB>;
 
 /**
- * Owns Routines: the reusable workouts a User plans, each an ordered list of
+ * Owns Routines: the reusable plans a User starts Sessions from, each an ordered list of
  * Exercise slots with Targets. Routines live in a week of a Program
  * (programs → program_weeks → routines → exercise_slots), though v1 gives
  * each User one default Program with a single week and shows neither.
@@ -125,10 +125,6 @@ export class ProgramService implements Routines {
       return routine.id;
     });
     return this.reload(callerId, id);
-  }
-
-  getRoutine(callerId: string, id: string): Promise<Routine | undefined> {
-    return this.loadRoutine(callerId, id);
   }
 
   async routineNames(callerId: string, ids: string[]): Promise<Map<string, string>> {
@@ -237,13 +233,12 @@ export class ProgramService implements Routines {
 
   /** The Routine just saved; routine_not_found if it was deleted since, as in Go. */
   private async reload(callerId: string, id: string): Promise<Routine> {
-    const routine = await this.loadRoutine(callerId, id);
+    const routine = await this.getRoutine(callerId, id);
     if (!routine) throw routineNotFound();
     return routine;
   }
 
-  /** The caller's Routine id with its slots, or undefined if they have no such Routine. */
-  private async loadRoutine(callerId: string, id: string): Promise<Routine | undefined> {
+  async getRoutine(callerId: string, id: string): Promise<Routine | undefined> {
     const row = await this.ownRoutines(this.db, callerId)
       .select(['r.id', 'r.name', epochMicros('r.updated_at').as('updated_at')])
       .where('r.id', '=', id)
@@ -303,7 +298,7 @@ export class ProgramService implements Routines {
       if (slot.targetWeight < 0 || slot.targetWeight > MAX_WEIGHT) {
         throw invalid('invalid_target_weight', `Target weight must be from 0 to ${MAX_WEIGHT}.`);
       }
-      if (slot.weightUnit !== 'kg' && slot.weightUnit !== 'lb') {
+      if (!weightUnitSchema.safeParse(slot.weightUnit).success) {
         throw invalid('invalid_weight_unit', 'weightUnit must be "kg" or "lb".');
       }
       if (slot.restSeconds !== null && (slot.restSeconds < 1 || slot.restSeconds > MAX_REST_SECONDS)) {

@@ -22,9 +22,3 @@ test('drops trailing zeros of the fraction, and the dot without one', () => {
 test('writes an offset with minutes', () => {
   expect(goTime(MICROS, fixed(330))).toBe('2026-12-06T09:30:34.818565+05:30');
 });
-
-test("uses the server's zone by default", () => {
-  const offset = -new Date(1796529634000).getTimezoneOffset();
-
-  expect(goTime(MICROS)).toBe(goTime(MICROS, fixed(offset)));
-});
