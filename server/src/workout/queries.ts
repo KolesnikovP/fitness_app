@@ -1,7 +1,7 @@
 // Ported from backend/internal/workout/queries.sql, a function a query. Each
 // takes the Database or a transaction; weights and RPEs are read as float8,
 // as Go read them, and times as microseconds since the epoch, for goTime().
-import type { WeightUnit } from '@fitness/contracts';
+import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
@@ -173,11 +173,11 @@ export async function addPlannedSessionExercise(
 /** A Set to log or correct. */
 export interface SetValues {
   weight: number;
-  weightUnit: string;
+  weightUnit: WeightUnit;
   reps: number;
   rpe: number | null;
   note: string;
-  setType: string;
+  setType: SetType;
 }
 
 /**

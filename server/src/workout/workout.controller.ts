@@ -26,6 +26,8 @@ import {
 import type { Request } from 'express';
 
 import { AccountId } from '../auth/auth.guard';
+import { invalidJson } from '../platform/http/api-error';
+import { sentFormBody } from '../platform/http/configure';
 import { queryValue } from '../platform/http/query';
 import { ZodBody } from '../platform/http/zod-body';
 import { WorkoutService } from './workout.service';
@@ -44,8 +46,11 @@ export class WorkoutController {
   @HttpCode(201)
   start(
     @AccountId() callerId: string,
+    @Req() req: Request,
     @Body(ZodBody(startSessionSchema, { optional: true })) body: StartSession,
   ): Promise<Session> {
+    // Go decoded any body sent as JSON, so a form is invalid_json too.
+    if (sentFormBody(req)) throw invalidJson();
     return this.workouts.start(callerId, body);
   }
 

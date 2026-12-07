@@ -9,12 +9,11 @@ import { ApiError } from '../platform/http/api-error';
 import { charCount, trimSpace } from '../platform/http/text';
 import { epochMicros, goTime } from '../platform/http/time';
 import { parseUuid } from '../platform/http/uuid';
-import type { RoutineInput, Routines, SlotInput } from './routines';
+import { MAX_TARGET_SETS, type RoutineInput, type Routines, type SlotInput } from './routines';
 
 // Limits matching the routines and exercise_slots CHECK constraints.
 const MAX_NAME_CHARS = 100;
 const MAX_SLOTS = 50;
-const MAX_TARGET_SETS = 20;
 const MAX_TARGET_REPS = 1000;
 const MAX_WEIGHT = 9999.99;
 const MAX_REST_SECONDS = 3600;
