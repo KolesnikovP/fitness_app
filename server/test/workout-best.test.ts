@@ -11,7 +11,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-/** The caller's best Estimated 1RMs, each as "<exercise> <e1RM><unit> <weight><unit>×<reps> <session id>". */
+/** The caller's best Estimated 1RMs, each as "<exercise> <estimated><unit> <weight><unit>×<reps> <session id>". */
 async function bests(token: string): Promise<string[]> {
   const res = await w.send('get', '/workouts/records', token);
   if (res.status !== 200) {

@@ -144,7 +144,7 @@ export function workouts(app: TestApp) {
     },
 
     /** Logs a finished Session of one exercise with the given Sets, and returns its id. */
-    async logWorkout(token: string, exercise: string, ...sets: LoggedSet[]): Promise<string> {
+    async logWorkout(token: string, exercise: string, ...sets: WorkingSet[]): Promise<string> {
       const id = await this.startSession(token);
       const e = await this.addExercise(token, id, exercise);
       for (const [weight, unit, reps] of sets) await this.logSetIn(token, id, e, weight, unit, reps);
@@ -224,7 +224,7 @@ export function statsOf(session: Json): Json {
 }
 
 /** A Set to log: weight, unit and reps. */
-export type LoggedSet = [weight: number, unit: string, reps: number];
+export type WorkingSet = [weight: number, unit: string, reps: number];
 
 /** Each record as "<exercise> <kind> <weight><unit>×<reps>", with <nil> for a missing field, as Go's %v printed one. */
 export function describeRecords(records: Json[]): string[] {

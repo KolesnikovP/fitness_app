@@ -32,13 +32,13 @@ import { ApiError } from '../platform/http/api-error';
 import { charCount, compare, trimSpace } from '../platform/http/text';
 import { goTime } from '../platform/http/time';
 import { parseUuid } from '../platform/http/uuid';
-import { type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
+import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
 import { PROFILES, type Profiles } from '../user/profiles';
 import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
 import { personalRecords } from './personal-records';
 import * as q from './queries';
 import { bestEstimated1RM, bestsOf, bySession, type RecordSet, recordsBySession, repRecordsOf } from './records';
-import { estimated1RM, inUnit, kgOf, type LoggedSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
+import { estimated1RM, inUnit, kgOf, type WorkingSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
 
 // Limits matching the session_sets CHECK constraints.
 const MAX_WEIGHT = 9999.99;
@@ -46,8 +46,6 @@ const MAX_REPS = 1000;
 const MAX_NOTE_CHARS = 500;
 const MIN_RPE = 1;
 const MAX_RPE = 10;
-/** The program module's most Target sets a slot plans. */
-const MAX_TARGET_SETS = 20;
 
 const sessionNotFound = () => new ApiError(404, 'session_not_found', 'Workout not found.');
 const exerciseNotFound = () => new ApiError(404, 'exercise_not_found', 'Exercise not found.');
@@ -87,8 +85,8 @@ export function validSet(body: SaveSet): q.SetValues {
   if (weight === null || weight < 0 || weight > MAX_WEIGHT) {
     throw invalid('invalid_weight', `Weight must be from 0 to ${MAX_WEIGHT}.`);
   }
-  const weightUnit = body.weightUnit ?? '';
-  if (!weightUnitSchema.safeParse(weightUnit).success) {
+  const weightUnit = weightUnitSchema.safeParse(body.weightUnit ?? '');
+  if (!weightUnit.success) {
     throw invalid('invalid_weight_unit', 'weightUnit must be "kg" or "lb".');
   }
   const reps = body.reps ?? null;
@@ -99,11 +97,18 @@ export function validSet(body: SaveSet): q.SetValues {
   if (!validRpe(rpe)) {
     throw invalid('invalid_rpe', `RPE must be from ${MIN_RPE} to ${MAX_RPE} in half steps, or left blank.`);
   }
-  const setType = body.type || 'normal';
-  if (!setTypeSchema.safeParse(setType).success) {
+  const setType = setTypeSchema.safeParse(body.type || 'normal');
+  if (!setType.success) {
     throw invalid('invalid_set_type', 'type must be "normal", "warmup", "failure" or "drop", or left blank.');
   }
-  return { weight, weightUnit, reps, rpe, note: validNote(body.note ?? ''), setType };
+  return {
+    weight,
+    weightUnit: weightUnit.data,
+    reps,
+    rpe,
+    note: validNote(body.note ?? ''),
+    setType: setType.data,
+  };
 }
 
 /**
@@ -594,8 +599,8 @@ export class WorkoutService {
   }
 
   /** The working Sets logged in each of sessionIds. */
-  private async setsOfSessions(sessionIds: string[]): Promise<Map<string, LoggedSet[]>> {
-    const out = new Map<string, LoggedSet[]>();
+  private async setsOfSessions(sessionIds: string[]): Promise<Map<string, WorkingSet[]>> {
+    const out = new Map<string, WorkingSet[]>();
     for (const row of await q.listSetsOfSessions(this.db, sessionIds)) {
       const sets = out.get(row.session_id) ?? [];
       sets.push({ exerciseId: row.exercise_id, weight: row.weight, weightUnit: row.weight_unit, reps: row.reps });
@@ -789,7 +794,7 @@ function sessionStats(
   exercises: SessionExercise[],
   unit: WeightUnit,
 ): Stats {
-  const sets: LoggedSet[] = [];
+  const sets: WorkingSet[] = [];
   const exerciseIds = new Set<string>();
   for (const e of exercises) {
     if (e.sets.length === 0) exerciseIds.add(e.exerciseId);

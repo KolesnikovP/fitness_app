@@ -7,8 +7,8 @@ import { compare } from '../platform/http/text';
 /** The one fixed factor weights convert by (ADR 0007). */
 export const KG_PER_LB = 0.45359237;
 
-/** What stats need of a Set. */
-export interface LoggedSet {
+/** What stats need of a working Set. */
+export interface WorkingSet {
   exerciseId: string;
   weight: number;
   weightUnit: WeightUnit;
@@ -31,7 +31,7 @@ export function inUnit(kg: number, unit: WeightUnit): number {
 }
 
 /** The sum of weight × reps over sets, in unit, to one decimal. */
-export function volumeOf(sets: LoggedSet[], unit: WeightUnit): number {
+export function volumeOf(sets: WorkingSet[], unit: WeightUnit): number {
   let kg = 0;
   for (const s of sets) kg += kgOf(s.weight, s.weightUnit) * s.reps;
   return inUnit(kg, unit);
@@ -47,7 +47,7 @@ export function statsOf(
   startedAtMicros: string,
   finishedAtMicros: string,
   exerciseCount: number,
-  sets: LoggedSet[],
+  sets: WorkingSet[],
   unit: WeightUnit,
 ): Stats {
   return {
@@ -63,7 +63,7 @@ export function statsOf(
  * Counts sets by the Muscle group of the Exercise done, most sets first, then
  * by Muscle group. Sets of an Exercise not in muscleGroups aren't counted.
  */
-export function setsPerMuscleGroup(sets: LoggedSet[], muscleGroups: Map<string, MuscleGroup>): MuscleGroupCount[] {
+export function setsPerMuscleGroup(sets: WorkingSet[], muscleGroups: Map<string, MuscleGroup>): MuscleGroupCount[] {
   const counts = new Map<MuscleGroup, number>();
   for (const s of sets) {
     const group = muscleGroups.get(s.exerciseId);

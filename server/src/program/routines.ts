@@ -1,5 +1,8 @@
 import type { Routine, WeightUnit } from '@fitness/contracts';
 
+/** The most Target sets a slot may plan, matching the exercise_slots CHECK constraint. */
+export const MAX_TARGET_SETS = 20;
+
 /** A Routine to save: its name and Exercise slots, in order. */
 export interface RoutineInput {
   name: string;

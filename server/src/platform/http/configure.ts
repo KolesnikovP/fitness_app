@@ -14,6 +14,15 @@ function isJsonBody(req: IncomingMessage): boolean {
   return !req.headers['content-type']?.toLowerCase().startsWith('multipart/');
 }
 
+/**
+ * Whether req sent a body that isn't parsed as JSON: a multipart form, of
+ * Content-Length other than 0. ZodBody sees no body for one, so a route that
+ * takes an optional body checks this, as Go decoded whatever was sent.
+ */
+export function sentFormBody(req: IncomingMessage): boolean {
+  return !isJsonBody(req) && req.headers['content-length'] !== '0';
+}
+
 /** Requests whose body was there but empty, which body-parser reads as {}. */
 const emptyBodies = new WeakSet<IncomingMessage>();
 

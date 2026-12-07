@@ -38,9 +38,9 @@ npm run lint
   - runs a write that spans modules in the caller's Kysely transaction, passed in;
   - imports a module that needs it back (as auth and user need each other) with `forwardRef`, and keeps the providers out of a cycle: at least one of the two exports a provider that injects nothing from the other, as user's `profile-creator.service.ts` does for auth. If each side's exported provider injected from the other, Nest would refuse to start.
 - `src/platform`: shared plumbing.
-  - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module.
+  - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module. `time-zone.ts`: Go's `time.LoadLocation` and wall clocks, through Intl.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims and counts text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 

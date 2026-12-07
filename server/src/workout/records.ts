@@ -83,26 +83,27 @@ export function recordsBySession(sets: RecordSet[]): {
 } {
   const out = new Map<string, RecordHit[]>();
   const tiers = new Map<string, RecordTier>();
-  const priorE1RM = new Map<string, number>();
+  const priorEstimated1RM = new Map<string, number>();
   const priorReps = new Map<string, number>();
   const repsKey = (s: RecordSet) => `${s.exerciseId}/${s.reps}`;
   for (const session of bySession(sets)) {
     // The Session's best Set of each kind, the first logged of equals.
-    const bestE1RM = new Map<string, Top>();
+    const sessionEstimated1RMs = new Map<string, Top>();
     const bestReps = new Map<string, Top>();
     for (const s of session) {
       if (s.weight <= 0) continue;
       const kg = kgOf(s.weight, s.weightUnit);
-      const e1RM = estimated1RM(kg, s.reps);
-      const topE1RM = bestE1RM.get(s.exerciseId);
-      if (!topE1RM || e1RM > topE1RM.value + BEATS_BY) bestE1RM.set(s.exerciseId, { set: s, value: e1RM });
+      const estimated = estimated1RM(kg, s.reps);
+      const topEstimated = sessionEstimated1RMs.get(s.exerciseId);
+      if (!topEstimated || estimated > topEstimated.value + BEATS_BY)
+        sessionEstimated1RMs.set(s.exerciseId, { set: s, value: estimated });
       const topReps = bestReps.get(repsKey(s));
       if (!topReps || kg > topReps.value + BEATS_BY) bestReps.set(repsKey(s), { set: s, value: kg });
     }
 
     const hits: RecordHit[] = [];
-    for (const [id, top] of bestE1RM) {
-      const prior = priorE1RM.get(id);
+    for (const [id, top] of sessionEstimated1RMs) {
+      const prior = priorEstimated1RM.get(id);
       if (prior !== undefined && top.value > prior + BEATS_BY) hits.push({ set: top.set, kind: KIND_ESTIMATED_1RM });
     }
     for (const [key, top] of bestReps) {
@@ -115,16 +116,16 @@ export function recordsBySession(sets: RecordSet[]): {
 
     for (const hit of hits) tiers.set(hit.set.id, 'gold');
     for (const s of session) {
-      const prior = priorE1RM.get(s.exerciseId) ?? 0;
+      const prior = priorEstimated1RM.get(s.exerciseId) ?? 0;
       if (s.weight <= 0 || prior <= 0 || tiers.get(s.id) === 'gold') continue;
-      const e1RM = estimated1RM(kgOf(s.weight, s.weightUnit), s.reps);
-      if (e1RM >= SILVER_AT * prior - BEATS_BY) tiers.set(s.id, 'silver');
-      else if (e1RM >= BRONZE_AT * prior - BEATS_BY) tiers.set(s.id, 'bronze');
+      const estimated = estimated1RM(kgOf(s.weight, s.weightUnit), s.reps);
+      if (estimated >= SILVER_AT * prior - BEATS_BY) tiers.set(s.id, 'silver');
+      else if (estimated >= BRONZE_AT * prior - BEATS_BY) tiers.set(s.id, 'bronze');
     }
 
     for (const s of session) {
       const kg = kgOf(s.weight, s.weightUnit);
-      priorE1RM.set(s.exerciseId, Math.max(priorE1RM.get(s.exerciseId) ?? 0, estimated1RM(kg, s.reps)));
+      priorEstimated1RM.set(s.exerciseId, Math.max(priorEstimated1RM.get(s.exerciseId) ?? 0, estimated1RM(kg, s.reps)));
       priorReps.set(repsKey(s), Math.max(priorReps.get(repsKey(s)) ?? 0, kg));
     }
   }
@@ -162,8 +163,8 @@ export function bestEstimated1RM(sets: RecordSet[], unit: WeightUnit): BestSet |
   let top: Top | undefined;
   for (const s of sets) {
     if (s.weight <= 0) continue;
-    const e1RM = estimated1RM(kgOf(s.weight, s.weightUnit), s.reps);
-    if (!top || e1RM > top.value + BEATS_BY) top = { set: s, value: e1RM };
+    const estimated = estimated1RM(kgOf(s.weight, s.weightUnit), s.reps);
+    if (!top || estimated > top.value + BEATS_BY) top = { set: s, value: estimated };
   }
   return top && bestSetOf(top.set, unit);
 }
@@ -189,7 +190,7 @@ export function repRecordsOf(sets: RecordSet[], unit: WeightUnit): BestSet[] {
 export function bestsOf(sets: RecordSet[], unit: WeightUnit): Bests {
   // Each top's value is in kg, but mostReps's, which is in reps. A Session's
   // measures take its first Set, for the Session and when it finished.
-  let e1RM: Top | undefined;
+  let estimated: Top | undefined;
   let heaviest: Top | undefined;
   let setVolume: Top | undefined;
   let exerciseVolume: Top | undefined;
@@ -203,7 +204,7 @@ export function bestsOf(sets: RecordSet[], unit: WeightUnit): Bests {
       reps += s.reps;
       if (s.weight <= 0) continue;
       const kg = kgOf(s.weight, s.weightUnit);
-      e1RM = higher(e1RM, s, estimated1RM(kg, s.reps));
+      estimated = higher(estimated, s, estimated1RM(kg, s.reps));
       heaviest = higher(heaviest, s, kg);
       setVolume = higher(setVolume, s, kg * s.reps);
       volumeKg += kg * s.reps;
@@ -230,7 +231,7 @@ export function bestsOf(sets: RecordSet[], unit: WeightUnit): Bests {
     };
   };
   return {
-    estimated1RM: ofSet(e1RM),
+    estimated1RM: ofSet(estimated),
     heaviestWeight: ofSet(heaviest),
     setVolume: ofSet(setVolume),
     exerciseVolume: ofSession(exerciseVolume),
