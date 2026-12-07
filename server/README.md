@@ -47,14 +47,14 @@ npm run lint
 ## Writing a handler
 
 - Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
-- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller.
+- Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller. Where Go found the resource before reading the file, pass the service a reader (`() => readUploadedFile(req)`) and call it after the lookup, so its 404 comes before `missing_file`, as `ExerciseService.setMedia` and `FeedService.setPhoto` do.
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
 - Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
-- Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold.
+- Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold. Read any time as a number through that file (`epochMicros`, `epochMillis` and their `nullable` forms), never `extract(epoch ...)` or `date_part` in a query: ESLint enforces it (`eslint-rules/epoch-in-time.js`).
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
 
 ## Porting from Go

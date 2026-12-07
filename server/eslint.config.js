@@ -1,6 +1,7 @@
 // @ts-check
 const tseslint = require('typescript-eslint');
 
+const epochInTime = require('./eslint-rules/epoch-in-time');
 const ownTables = require('./eslint-rules/own-tables');
 
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
@@ -67,8 +68,13 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    plugins: { fitness: { rules: { 'own-tables': ownTables.rule } } },
+    plugins: { fitness: { rules: { 'own-tables': ownTables.rule, 'epoch-in-time': epochInTime.rule } } },
     rules: { 'fitness/own-tables': 'error' },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: ['src/platform/http/time.ts'],
+    rules: { 'fitness/epoch-in-time': 'error' },
   },
   {
     files: ['*.js', 'eslint-rules/*.js'],

@@ -21,6 +21,7 @@ async function errorsOf(rule: string, code: string, file: string): Promise<strin
 const clockErrors = (code: string, file: string) => errorsOf('no-restricted-syntax', code, file);
 const importErrors = (code: string, file: string) => errorsOf('no-restricted-imports', code, file);
 const tableErrors = (code: string, file: string) => errorsOf('fitness/own-tables', code, file);
+const epochErrors = (code: string, file: string) => errorsOf('fitness/epoch-in-time', code, file);
 
 test.each([
   ['Date.now()', 'const t = Date.now();'],
@@ -172,4 +173,23 @@ test('server code reads a query parameter with queryValue, never @Query()', asyn
 
   expect(errors).toHaveLength(1);
   expect(errors[0]).toMatch(/queryValue/);
+});
+
+test.each([
+  ['a sql template', 'const t = sql`(extract(epoch from finished_at) * 1000)::bigint`;'],
+  ['a sql template, spaced and in capitals', 'const t = sql`SELECT EXTRACT( EPOCH FROM now())`;'],
+  ['sql.raw', "const t = sql.raw('extract(epoch from started_at)');"],
+  ['date_part', "const t = sql`date_part('epoch', started_at)`;"],
+  ['a quoted field', "const t = sql`extract('epoch' from started_at)`;"],
+])('server code turns a time into a number only through time.ts, not in %s', async (_, code) => {
+  const errors = await epochErrors(code, 'src/workout/queries.ts');
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/time\.ts/);
+});
+
+test('time.ts itself extracts the epoch', async () => {
+  const errors = await epochErrors('const t = sql`extract(epoch from ${col})`;', 'src/platform/http/time.ts');
+
+  expect(errors).toEqual([]);
 });

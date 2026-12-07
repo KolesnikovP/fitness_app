@@ -6,3 +6,4 @@ export * from './user.ts';
 export * from './exercise.ts';
 export * from './program.ts';
 export * from './workout.ts';
+export * from './feed.ts';
