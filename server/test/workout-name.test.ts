@@ -4,6 +4,7 @@ import { givenName } from '../src/workout/name';
 import { loadLocation } from '../src/platform/time-zone';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
+import { getPost } from './support/posts';
 import { objects, workouts } from './support/workouts';
 
 let app: TestApp;
@@ -95,8 +96,7 @@ describe('SessionName', () => {
     expect(await sessionName(token, id)).toBe('Heavy legs 🦵');
     const history = objects((await send('get', '/workouts/sessions', token)).body, 'sessions');
     expect(history[0].name).toBe('Heavy legs 🦵');
-    const post = (await send('get', `/posts/${id}`, token)).body;
-    expect(post.session?.name).toBe('Heavy legs 🦵');
+    expect((await getPost(app, token, id)).session.name).toBe('Heavy legs 🦵');
   });
 
   test('a name is at most 60 characters', async () => {

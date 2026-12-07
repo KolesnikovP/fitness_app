@@ -41,15 +41,7 @@ export class FeedService {
     const rows = await q.listPostsOfAccount(this.db, callerId);
     const byId = new Map(rows.map((row) => [row.session_id, row]));
     return {
-      posts: sessions.map((session) => {
-        const row = byId.get(session.id);
-        return {
-          id: session.id,
-          caption: row?.caption ?? '',
-          photoUrl: photoUrl(session.id, row?.photo_updated_at ?? null),
-          session,
-        };
-      }),
+      posts: sessions.map((session) => postFrom(session, byId.get(session.id))),
     };
   }
 
@@ -112,14 +104,21 @@ export class FeedService {
 
   /** The Post of session. */
   private async postOf(session: Session): Promise<Post> {
-    const row = await q.getPost(this.db, session.id);
-    return {
-      id: session.id,
-      caption: row?.caption ?? '',
-      photoUrl: photoUrl(session.id, row?.photo_updated_at ?? null),
-      session,
-    };
+    return postFrom(session, await q.getPost(this.db, session.id));
   }
+}
+
+/** The Post of session, from its row: none until the User first sets a caption or a Progress photo (ADR 0008). */
+function postFrom<S extends { id: string }>(
+  session: S,
+  row: { caption: string; photo_updated_at: string | null } | undefined,
+) {
+  return {
+    id: session.id,
+    caption: row?.caption ?? '',
+    photoUrl: photoUrl(session.id, row?.photo_updated_at ?? null),
+    session,
+  };
 }
 
 /**

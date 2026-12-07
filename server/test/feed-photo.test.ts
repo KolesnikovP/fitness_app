@@ -3,7 +3,7 @@ import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
-import { uploadPhoto } from './support/posts';
+import { getPost, setCaption, uploadPhoto } from './support/posts';
 import { workouts } from './support/workouts';
 
 let app: TestApp;
@@ -28,7 +28,7 @@ describe('ProgressPhoto', () => {
     const url = res.body.photoUrl;
     expect(res.status).toBe(200);
     expect(typeof url === 'string' && url !== '').toBe(true);
-    expect((await w.send('get', `/posts/${id}`, token)).body.photoUrl).toBe(url);
+    expect((await getPost(app, token, id)).photoUrl).toBe(url);
     const served = await fetchFile(app, token, url);
     expect([served.status, served.contentType]).toEqual([200, 'image/png']);
     expect(served.data.equals(photo)).toBe(true);
@@ -37,7 +37,7 @@ describe('ProgressPhoto', () => {
   test('a new photo replaces the old one under a new URL, and the caption stays', async () => {
     const { token } = await signUp(app);
     const id = await w.logWorkout(token, 'Bench Press', [100, 'kg', 5]);
-    await w.send('patch', `/posts/${id}`, token, { caption: 'Leg day' });
+    await setCaption(app, token, id, 'Leg day');
     const first = (await uploadPhoto(app, token, id, png(RED))).body.photoUrl;
     const second = png(BLUE);
 

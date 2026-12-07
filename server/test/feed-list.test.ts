@@ -2,7 +2,7 @@
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { png } from './support/png';
-import { listPosts, uploadPhoto } from './support/posts';
+import { listPosts, setCaption, uploadPhoto } from './support/posts';
 import { objects, workouts } from './support/workouts';
 
 let app: TestApp;
@@ -26,7 +26,7 @@ describe('ListPosts', () => {
     const older = await w.logWorkout(token, 'Bench Press', [100, 'kg', 5]);
     const newer = await w.logWorkout(token, 'Bench Press', [105, 'kg', 5], [100, 'kg', 5]);
     const photo = (await uploadPhoto(app, token, older, png([255, 0, 0, 255]))).body.photoUrl;
-    await w.send('patch', `/posts/${newer}`, token, { caption: 'Heavy day' });
+    await setCaption(app, token, newer, 'Heavy day');
     await w.startSession(token); // In progress, so no Post yet.
     const other = (await signUp(app)).token;
     await w.logWorkout(other, 'Bench Press', [60, 'kg', 5]);

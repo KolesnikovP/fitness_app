@@ -5,16 +5,13 @@ import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
-import { epochMicros } from '../platform/http/time';
+import { epochMicros, nullableEpochMicros } from '../platform/http/time';
 import type { RecordSet } from './records';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
 
 const float8 = (column: string) => sql<number>`${sql.ref(column)}::float8`;
 const nullableFloat8 = (column: string) => sql<number | null>`${sql.ref(column)}::float8`;
-/** epochMicros() of a nullable column. */
-const nullableEpochMicros = (column: string) =>
-  sql<string | null>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
 
 /** Postgres's now(): the time the transaction started, which a Session started in it starts at, in milliseconds, cut, not rounded, so a name never comes from a later part of the day. */
 export async function transactionTime(db: Queries): Promise<number> {

@@ -309,7 +309,7 @@ export class WorkoutService implements Sessions {
     });
   }
 
-  /** The caller's finished Session id, or undefined if they have no such finished Session. */
+  /** The caller's Session with this id if it's finished; undefined if they have no such finished Session. */
   async finishedSession(callerId: string, id: string): Promise<Session | undefined> {
     const session = await this.loadSession(callerId, id);
     return session?.finishedAt === null ? undefined : session;

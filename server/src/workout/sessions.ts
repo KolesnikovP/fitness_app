@@ -7,7 +7,7 @@ import type { Session, SessionSummary } from '@fitness/contracts';
  * UUIDs.
  */
 export interface Sessions {
-  /** The caller's finished Session id, or undefined if they have no such finished Session. */
+  /** The caller's Session with this id if it's finished; undefined if they have no such finished Session. */
   finishedSession(callerId: string, id: string): Promise<Session | undefined>;
   /** The caller's finished Sessions, newest first. */
   finishedSessions(callerId: string): Promise<SessionSummary[]>;

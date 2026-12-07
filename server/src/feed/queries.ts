@@ -4,11 +4,12 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
+import { nullableEpochMicros } from '../platform/http/time';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
 
 /** When a Post's Progress photo was last set, in microseconds since the epoch, or null without one. */
-const photoUpdatedAt = sql<string | null>`(extract(epoch from ph.updated_at) * 1000000)::bigint::text`;
+const photoUpdatedAt = nullableEpochMicros('ph.updated_at');
 
 /**
  * A Post's caption and when its Progress photo was last set, if it has one.

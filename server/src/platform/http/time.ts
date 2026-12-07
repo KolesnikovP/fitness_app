@@ -33,3 +33,7 @@ export function goTime(epochMicros: string | bigint, offset: (date: Date) => num
 /** A timestamptz column as microseconds since the Unix epoch, exactly, for goTime(): `epochMicros('r.updated_at').as('updated_at')`. */
 export const epochMicros = (column: string): RawBuilder<string> =>
   sql<string>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
+
+/** epochMicros() of a nullable column: null where it is. */
+export const nullableEpochMicros = (column: string): RawBuilder<string | null> =>
+  sql<string | null>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
