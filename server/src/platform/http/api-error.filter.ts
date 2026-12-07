@@ -7,8 +7,8 @@ import { ApiError, invalidJson } from './api-error';
 /**
  * Turns every error into the response the Go API gave for it: an ApiError
  * into its status and error body, an unknown route into Go's plain-text 404,
- * a known path asked with another method into Go's plain-text 405, a body that isn't JSON (or is over 1 MB) into invalid_json, and anything
- * else into a logged, generic 500.
+ * a known path asked with another method into Go's plain-text 405, a body
+ * over 1 MB into invalid_json, and anything else into a logged, generic 500.
  */
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {

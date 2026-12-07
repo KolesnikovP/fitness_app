@@ -30,8 +30,11 @@ export function ZodBody<T extends z.ZodObject>(
   }
   return {
     transform(value: unknown): z.infer<T> {
-      const trailing = value instanceof TrailingData;
-      if (value instanceof TrailingData) value = value.value;
+      let trailing = false;
+      if (value instanceof TrailingData) {
+        trailing = true;
+        value = value.value;
+      }
       if (value === undefined) {
         if (!optional) throw invalidJson();
         value = {};

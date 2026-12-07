@@ -30,8 +30,8 @@ export function readJsonBody(text: string): unknown {
   } catch {
     throw invalidJson();
   }
-  const next = text.slice(end).replace(/^[ \t\r\n]+/, '')[0];
-  return next === '}' || next === ']' ? value : new TrailingData(value);
+  const next = text[skipSpace(text, end)];
+  return next === undefined || next === '}' || next === ']' ? value : new TrailingData(value);
 }
 
 /**
@@ -40,7 +40,7 @@ export function readJsonBody(text: string): unknown {
  * whatever follows, as Go refused to decode one into a struct.
  */
 function endOfFirstValue(text: string): number | undefined {
-  const start = text.length - text.replace(/^[ \t\r\n]+/, '').length;
+  const start = skipSpace(text, 0);
   if (text.startsWith('null', start)) return start + 4;
   if (text[start] !== '{' && text[start] !== '[') return undefined;
   let depth = 0;
@@ -60,4 +60,10 @@ function endOfFirstValue(text: string): number | undefined {
     }
   }
   return undefined;
+}
+
+/** Where the first byte that isn't JSON whitespace is, from i on. */
+function skipSpace(text: string, i: number): number {
+  while (i < text.length && ' \t\r\n'.includes(text[i])) i++;
+  return i;
 }

@@ -7,6 +7,7 @@ import { ZodBody } from '../src/platform/http/zod-body';
 import { startApp, type TestApp } from './support/app';
 
 const echoSchema = z.strictObject({ name: z.string(), reps: z.number().optional() });
+const optionalSchema = z.strictObject({ name: z.string().optional() });
 
 @Controller('test-errors')
 @Public()
@@ -24,6 +25,12 @@ class ErrorsTestController {
   @Post('echo')
   @HttpCode(200)
   echo(@Body(ZodBody(echoSchema)) body: z.infer<typeof echoSchema>): unknown {
+    return body;
+  }
+
+  @Post('optional')
+  @HttpCode(200)
+  optional(@Body(ZodBody(optionalSchema)) body: z.infer<typeof optionalSchema>): unknown {
     return body;
   }
 }
@@ -168,8 +175,9 @@ describe('data after the JSON value, as Go read it', () => {
     expect(res.body).toEqual({ name: 'Squat' });
   });
 
-  test('a JSON null then more data is not a single JSON object', async () => {
-    const res = await app.http.post('/auth/login').send('null x');
+  // Go's scanner ends a null at the first byte after it, space or not.
+  test.each(['null x', 'nullx', 'null5'])('%s is not a single JSON object', async (body) => {
+    const res = await app.http.post('/test-errors/optional').send(body);
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual(singleObject);

@@ -39,7 +39,7 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module. `time-zone.ts`: Go's `time.LoadLocation` and wall clocks, through Intl.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -50,7 +50,7 @@ npm run lint
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; so is one the schema takes with more data after it, with Go's "must contain a single JSON object"; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold. Read any time as a number through that file (`epochMicros`, `epochMillis` and their `nullable` forms), never `extract(epoch ...)` or `date_part` in a query: ESLint enforces it (`eslint-rules/epoch-in-time.js`).
@@ -62,7 +62,7 @@ The API was ported from Go and answers as Go did, down to status codes, error bo
 
 ```sh
 git worktree add ../fitness-go a58adc6   # backend/ as it was
-cd ../fitness-go/backend && PORT=8090 make dev   # needs Go; migrates the `fitness` database
+cd ../fitness-go/backend && PORT=8070 make dev   # needs Go; migrates the `fitness` database
 ```
 
 A scratch `_test.go` under `backend/internal/` sends it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
