@@ -124,10 +124,10 @@ function postFrom<S extends { id: string }>(
 /**
  * The photo's URL carries its upload time, in milliseconds as Go's UnixMilli
  * gave it, so a replaced photo gets a new URL and clients don't show a
- * cached copy of the old one. updatedAtMicros is in microseconds since the
+ * cached copy of the old one. updatedAtMillis is in milliseconds since the
  * epoch.
  */
-function photoUrl(id: string, updatedAtMicros: string | null): string | null {
-  if (updatedAtMicros === null) return null;
-  return `/posts/${id}/photo?v=${BigInt(updatedAtMicros) / 1000n}`;
+function photoUrl(id: string, updatedAtMillis: string | null): string | null {
+  if (updatedAtMillis === null) return null;
+  return `/posts/${id}/photo?v=${updatedAtMillis}`;
 }

@@ -179,6 +179,8 @@ test.each([
   ['a sql template', 'const t = sql`(extract(epoch from finished_at) * 1000)::bigint`;'],
   ['a sql template, spaced and in capitals', 'const t = sql`SELECT EXTRACT( EPOCH FROM now())`;'],
   ['sql.raw', "const t = sql.raw('extract(epoch from started_at)');"],
+  ['date_part', "const t = sql`date_part('epoch', started_at)`;"],
+  ['a quoted field', "const t = sql`extract('epoch' from started_at)`;"],
 ])('server code turns a time into a number only through time.ts, not in %s', async (_, code) => {
   const errors = await epochErrors(code, 'src/workout/queries.ts');
 

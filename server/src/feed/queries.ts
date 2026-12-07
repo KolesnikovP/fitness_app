@@ -1,15 +1,15 @@
 // Ported from backend/internal/feed/queries.sql, a function a query. Each
-// takes the Database or a transaction; times are read as microseconds since
-// the epoch, as Go's time.Time held them to the microsecond.
+// takes the Database or a transaction; times are read as milliseconds since
+// the epoch, as Go's UnixMilli gave them for a photo's URL.
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
-import { nullableEpochMicros } from '../platform/http/time';
+import { nullableEpochMillis } from '../platform/http/time';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
 
-/** When a Post's Progress photo was last set, in microseconds since the epoch, or null without one. */
-const photoUpdatedAt = nullableEpochMicros('ph.updated_at');
+/** When a Post's Progress photo was last set, in milliseconds since the epoch, or null without one. */
+const photoUpdatedAt = nullableEpochMillis('ph.updated_at');
 
 /**
  * A Post's caption and when its Progress photo was last set, if it has one.

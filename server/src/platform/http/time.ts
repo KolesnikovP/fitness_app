@@ -44,4 +44,8 @@ export const epochMillis = (time: string | RawBuilder<unknown>): RawBuilder<stri
 
 /** epochMicros() of a nullable column: null where it is. */
 export const nullableEpochMicros = (column: string): RawBuilder<string | null> =>
-  sql<string | null>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
+  epochMicros(column).$castTo<string | null>();
+
+/** epochMillis() of a nullable column: null where it is. */
+export const nullableEpochMillis = (column: string): RawBuilder<string | null> =>
+  epochMillis(column).$castTo<string | null>();
