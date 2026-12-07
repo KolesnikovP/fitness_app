@@ -2,7 +2,8 @@
 // ADR 0001: each module owns its tables, and no query names another
 // module's. This rule checks the table names Kysely queries are built from.
 // Only string literals are checked, not raw sql`...` or a computed name:
-// write table names as literals in Kysely calls.
+// write table names as literals in Kysely calls. A name defined by a with()
+// earlier in the same query chain is a common table expression, not a table.
 
 /** Each table's owner, as the Go migrations' comments name it. */
 const OWNERS = {
@@ -46,6 +47,9 @@ const TABLE_METHODS = new Set([
  */
 const CHAINED_TABLE_METHODS = new Set(['from', 'using']);
 
+/** Methods whose first argument names a common table expression, as "name" or "name(columns)". */
+const CTE_METHODS = new Set(['with', 'withRecursive', 'withMaterialized', 'withNotMaterialized']);
+
 /** @type {import('eslint').Rule.RuleModule} */
 const rule = {
   meta: {
@@ -57,15 +61,44 @@ const rule = {
     const fileModule = /(?:^|\/)src\/([^/]+)\//.exec(context.filename.replaceAll('\\', '/'))?.[1];
     if (!fileModule) return {};
 
-    /** @param {import('estree').Node} node */
-    const check = (node) => {
+    /**
+     * The names with() calls define earlier in call's chain: on the query it
+     * is called on, that query's own receiver, and so on down.
+     * @param {import('estree').CallExpression} call
+     */
+    const ctesOf = (call) => {
+      const names = new Set();
+      /** @type {import('estree').Node} */
+      let node = call.callee.type === 'MemberExpression' ? call.callee.object : call.callee;
+      while (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
+        const { property } = node.callee;
+        const first = node.arguments[0];
+        if (
+          property.type === 'Identifier' &&
+          CTE_METHODS.has(property.name) &&
+          first?.type === 'Literal' &&
+          typeof first.value === 'string'
+        ) {
+          names.add(first.value.split('(')[0].trim());
+        }
+        node = node.callee.object;
+      }
+      return names;
+    };
+
+    /**
+     * @param {import('estree').Node} node
+     * @param {Set<string>} cteNames
+     */
+    const check = (node, cteNames) => {
       if (node.type === 'ArrayExpression') {
-        for (const element of node.elements) if (element) check(element);
+        for (const element of node.elements) if (element) check(element, cteNames);
         return;
       }
       if (node.type !== 'Literal' || typeof node.value !== 'string') return;
 
       const table = node.value.split(/\s+as\s+/)[0].trim();
+      if (cteNames.has(table)) return;
       const owner = Object.hasOwn(OWNERS, table) ? OWNERS[/** @type {keyof typeof OWNERS} */ (table)] : undefined;
       if (!owner) {
         context.report({
@@ -87,7 +120,7 @@ const rule = {
         const method = callee.property.name;
         const namesTable =
           TABLE_METHODS.has(method) || (CHAINED_TABLE_METHODS.has(method) && callee.object.type === 'CallExpression');
-        if (namesTable && node.arguments[0]) check(node.arguments[0]);
+        if (namesTable && node.arguments[0]) check(node.arguments[0], ctesOf(node));
       },
     };
   },

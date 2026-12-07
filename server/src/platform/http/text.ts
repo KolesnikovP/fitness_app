@@ -14,3 +14,8 @@ export function trimSpace(s: string): string {
 export function charCount(s: string): number {
   return [...s].length;
 }
+
+/** Go's cmp.Compare for strings: by their UTF-8 bytes, where JS's < compares UTF-16 units. */
+export function compare(a: string, b: string): number {
+  return Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}

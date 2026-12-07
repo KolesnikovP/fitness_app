@@ -106,6 +106,25 @@ test('every table has an owner', async () => {
   expect(errors[0]).toMatch(/no owner/);
 });
 
+test("a common table expression's name, from the file's with(), is not a table", async () => {
+  const errors = await tableErrors(
+    "db.with('last', (qb) => qb.selectFrom('session_sets')).selectFrom('session_sets').innerJoin('last', 'a', 'b');",
+    'src/workout/queries.ts',
+  );
+
+  expect(errors).toEqual([]);
+});
+
+test('a common table expression covers only the query that defines it', async () => {
+  const errors = await tableErrors(
+    "db.with('profiles', (qb) => qb.selectFrom('session_sets')).selectFrom('profiles'); db.selectFrom('profiles');",
+    'src/workout/queries.ts',
+  );
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/belongs to the user module/);
+});
+
 test('tests may query any table, to set up or check data', async () => {
   const errors = await tableErrors("db.updateTable('workout_sessions').set({});", 'test/user.test.ts');
 

@@ -1,17 +1,26 @@
-import { Body, Controller, Delete, Get, Patch, Put, Req, Res } from '@nestjs/common';
-import { type Me, type UpdateMe, updateMeSchema } from '@fitness/contracts';
+import { Body, Controller, Delete, Get, Inject, Patch, Put, Req, Res } from '@nestjs/common';
+import { type Me, type ProfileCounts, type UpdateMe, updateMeSchema } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
 import { AccountId } from '../auth/auth.guard';
+import { Clock } from '../platform/clock';
+import { ApiError } from '../platform/http/api-error';
+import { queryValue } from '../platform/http/query';
 import { sendImmutable } from '../platform/http/send-immutable';
 import { imageType, readUploadedFile } from '../platform/http/upload';
 import { ZodBody } from '../platform/http/zod-body';
+import { loadLocation } from '../platform/time-zone';
+import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
 
-/** Ported from backend/internal/user/user.go and avatar.go. */
+/** Ported from backend/internal/user/user.go, avatar.go and counts.go. */
 @Controller('users/me')
 export class UserController {
-  constructor(private readonly users: UserService) {}
+  constructor(
+    private readonly users: UserService,
+    @Inject(WORKOUTS) private readonly workouts: Workouts,
+    private readonly clock: Clock,
+  ) {}
 
   @Get()
   getMe(@AccountId() accountId: string): Promise<Me> {
@@ -39,5 +48,16 @@ export class UserController {
   @Get('avatar')
   async avatar(@AccountId() accountId: string, @Res() res: Response): Promise<void> {
     sendImmutable(res, await this.users.avatar(accountId));
+  }
+
+  /** The caller's Profile counts, with weeks starting on Monday in ?timeZone, the IANA time zone the User is in. */
+  @Get('counts')
+  counts(@AccountId() accountId: string, @Req() req: Request): Promise<ProfileCounts> {
+    const name = queryValue(req, 'timeZone');
+    const loc = name === '' ? undefined : loadLocation(name);
+    if (!loc) {
+      throw new ApiError(400, 'invalid_time_zone', 'Send timeZone as an IANA time zone, such as Europe/Berlin.');
+    }
+    return this.workouts.profileCounts(accountId, loc, this.clock.now());
   }
 }

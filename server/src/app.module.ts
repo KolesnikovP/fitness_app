@@ -9,11 +9,12 @@ import { DatabaseModule } from './platform/db/database';
 import { ApiErrorFilter } from './platform/http/api-error.filter';
 import { ProgramModule } from './program/program.module';
 import { UserModule } from './user/user.module';
+import { WorkoutModule } from './workout/workout.module';
 
 // Each domain module (auth, user, exercise, program, workout, feed) is added
 // here as it is ported from backend/ (docs/adr/0009-backend-is-nestjs.md).
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, UserModule, ExerciseModule, ProgramModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule, UserModule, ExerciseModule, ProgramModule, WorkoutModule],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
