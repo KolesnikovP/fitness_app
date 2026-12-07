@@ -17,10 +17,8 @@ import type {
 
 /**
  * An in-memory fake of the backend API, served at the network boundary with
- * MSW. It follows the real API's contract (see backend/internal/auth,
- * backend/internal/user, backend/internal/exercise, backend/internal/workout,
- * backend/internal/program and backend/internal/feed): same paths, bodies, status codes and error
- * shape.
+ * MSW. It follows the real API's contract (see server/src and
+ * packages/contracts): same paths, bodies, status codes and error shape.
  */
 type FakeAccount = {
   id: string;

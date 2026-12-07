@@ -1,6 +1,6 @@
 import type { ChipOption } from '@/shared/ui';
 
-/** Must match the values the API accepts (backend/internal/exercise). */
+/** Must match the values the API accepts (server/src/exercise). */
 export const MUSCLE_GROUPS = [
   { value: 'chest', label: 'Chest' },
   { value: 'back', label: 'Back' },

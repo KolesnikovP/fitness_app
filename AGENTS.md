@@ -10,7 +10,7 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Backend
 
-`server/` (Nest) is replacing `backend/` (Go), per `docs/adr/0009-backend-is-nestjs.md`. Until #123 lands, a backend change to a module already ported to `server/` goes into both. See `server/README.md`.
+`server/` (Nest) is the backend. It was ported from a Go API whose HTTP behaviour it keeps; see `server/README.md` before changing a response.
 
 ### Domain docs
 

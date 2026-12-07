@@ -1,9 +1,8 @@
 # Server
 
-The NestJS API backed by Postgres, replacing the Go API in `backend/`
-(docs/adr/0009-backend-is-nestjs.md). Until the switch, the client still talks
-to Go, and the two run side by side: Nest on port 8081, against its own
-`fitness_nest` and `fitness_nest_test` databases.
+The NestJS API backed by Postgres, which the client talks to. It replaced a Go
+API (docs/adr/0009-backend-is-nestjs.md) and keeps its HTTP behaviour: see
+[Behaviour kept from Go](#behaviour-kept-from-go).
 
 ## Run it
 
@@ -12,7 +11,7 @@ From the repo root, `npm install` once. Then, in `server/`:
 ```sh
 npm run db:up       # start Postgres in Docker
 npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
-npm run dev         # start the API on :8081, restarting on every change
+npm run dev         # start the API on :8080, restarting on every change
 npm test            # integration tests against fitness_nest_test
 npm run typecheck
 npm run lint
@@ -24,14 +23,14 @@ npm run lint
 | ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
 | `JWT_SECRET`        | none (`npm run dev` sets a dev value)                                         | Required, at least 32 characters         |
 | `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
-| `PORT`              | `8080` (`npm run dev` uses `8081`)                                            |                                          |
+| `PORT`              | `8080`                                                                        |                                          |
 | `TOKEN_TTL`         | `720h` (30 days)                                                              | A Go duration, such as `720h` or `1h30m` |
 | `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only                               |
 
 ## Layout
 
 - `src/main.ts`: entry point. `src/app.module.ts` imports every module; `src/health.controller.ts` serves `GET /healthz`.
-- `src/<module>`: one Nest module per domain area (`auth`, `user`, ...), each ported from `backend/internal/<module>`. A module:
+- `src/<module>`: one Nest module per domain area (`auth`, `user`, ...). A module:
   - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables. ESLint enforces it through `eslint-rules/own-tables.js`, whose `OWNERS` names each table's module;
   - imports `DatabaseModule` to inject the Database: it isn't global;
   - reaches another module only through a provider that module exports, behind an injection token;
@@ -57,9 +56,16 @@ npm run lint
 - Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold. Read any time as a number through that file (`epochMicros`, `epochMillis` and their `nullable` forms), never `extract(epoch ...)` or `date_part` in a query: ESLint enforces it (`eslint-rules/epoch-in-time.js`).
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
 
-## Porting from Go
+## Behaviour kept from Go
 
-Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. Send it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. To see how a library behaves, read its source: the standard library at `$(go env GOROOT)/src/<pkg>`, a dependency at `$(go env GOMODCACHE)/<module>@<version>`, with the version from `backend/go.mod`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+The API was ported from Go and answers as Go did, down to status codes, error bodies, `null`s and missing keys: the client was built against it. Beyond the known differences listed below, a parity check replaying every route against both found none (#123). Its code is gone from the tree, but it still settles a question about what Go did: check out the last commit that has it and run it there.
+
+```sh
+git worktree add ../fitness-go a58adc6   # backend/ as it was
+cd ../fitness-go/backend && PORT=8090 make dev   # needs Go; migrates the `fitness` database
+```
+
+A scratch `_test.go` under `backend/internal/` sends it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
 
 ### Known differences from Go
 

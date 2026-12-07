@@ -1,5 +1,5 @@
-# Checks the side of the repo a commit touches. Backend and server tests need
-# Postgres, so they stay with `make test` and `npm test` in server/.
+# Checks the side of the repo a commit touches. Server tests need Postgres,
+# so they stay with `npm test` in server/.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 # Runs each workspace's .lintstagedrc on its own staged files.
@@ -7,16 +7,6 @@ npx lint-staged
 
 if echo "$staged" | grep -q '^client/'; then
   (cd client && npm run typecheck && npm test -- --runInBand)
-fi
-
-if echo "$staged" | grep -q '^backend/'; then
-  unformatted=$(gofmt -l backend)
-  if [ -n "$unformatted" ]; then
-    echo "Run gofmt -w on:"
-    echo "$unformatted"
-    exit 1
-  fi
-  (cd backend && go vet ./...)
 fi
 
 if echo "$staged" | grep -qE '^(server|packages)/'; then
