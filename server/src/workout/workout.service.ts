@@ -37,6 +37,7 @@ import { PROFILES, type Profiles } from '../user/profiles';
 import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
 import { personalRecords } from './personal-records';
 import * as q from './queries';
+import type { Sessions } from './sessions';
 import { bestEstimated1RM, bestsOf, bySession, type RecordSet, recordsBySession, repRecordsOf } from './records';
 import { estimated1RM, inUnit, kgOf, type WorkingSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
 
@@ -188,7 +189,7 @@ export function parseRfc3339(s: string): bigint | undefined {
  * Ported from backend/internal/workout.
  */
 @Injectable()
-export class WorkoutService {
+export class WorkoutService implements Sessions {
   constructor(
     @InjectDatabase() private readonly db: Database,
     @Inject(EXERCISES) private readonly exercises: Exercises,
@@ -306,6 +307,12 @@ export class WorkoutService {
         personalRecords: records.get(row.id) ?? [],
       };
     });
+  }
+
+  /** The caller's finished Session id, or undefined if they have no such finished Session. */
+  async finishedSession(callerId: string, id: string): Promise<Session | undefined> {
+    const session = await this.loadSession(callerId, id);
+    return session?.finishedAt === null ? undefined : session;
   }
 
   /** The caller's Session in progress, or null, so the client can resume it after a restart. */

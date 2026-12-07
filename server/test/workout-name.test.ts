@@ -81,8 +81,6 @@ describe('SessionName', () => {
     }
   });
 
-  // Go's case also read the name on GET /posts/:id, a feed route: #122 adds
-  // that assertion back.
   test('a session can be renamed, in progress or finished, and History shows the name', async () => {
     const { token } = await signUp(app);
     const id = await w.startSession(token);
@@ -97,6 +95,8 @@ describe('SessionName', () => {
     expect(await sessionName(token, id)).toBe('Heavy legs 🦵');
     const history = objects((await send('get', '/workouts/sessions', token)).body, 'sessions');
     expect(history[0].name).toBe('Heavy legs 🦵');
+    const post = (await send('get', `/posts/${id}`, token)).body;
+    expect(post.session?.name).toBe('Heavy legs 🦵');
   });
 
   test('a name is at most 60 characters', async () => {

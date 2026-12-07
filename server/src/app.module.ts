@@ -3,6 +3,7 @@ import { APP_FILTER } from '@nestjs/core';
 
 import { AuthModule } from './auth/auth.module';
 import { ExerciseModule } from './exercise/exercise.module';
+import { FeedModule } from './feed/feed.module';
 import { HealthController } from './health.controller';
 import { ConfigModule } from './platform/config.module';
 import { DatabaseModule } from './platform/db/database';
@@ -11,10 +12,18 @@ import { ProgramModule } from './program/program.module';
 import { UserModule } from './user/user.module';
 import { WorkoutModule } from './workout/workout.module';
 
-// Each domain module (auth, user, exercise, program, workout, feed) is added
-// here as it is ported from backend/ (docs/adr/0009-backend-is-nestjs.md).
+// Each domain module, ported from backend/ (docs/adr/0009-backend-is-nestjs.md).
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, UserModule, ExerciseModule, ProgramModule, WorkoutModule],
+  imports: [
+    ConfigModule,
+    DatabaseModule,
+    AuthModule,
+    UserModule,
+    ExerciseModule,
+    ProgramModule,
+    WorkoutModule,
+    FeedModule,
+  ],
   controllers: [HealthController],
   providers: [{ provide: APP_FILTER, useClass: ApiErrorFilter }],
 })
