@@ -34,6 +34,14 @@ export function goTime(epochMicros: string | bigint, offset: (date: Date) => num
 export const epochMicros = (column: string): RawBuilder<string> =>
   sql<string>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;
 
+/**
+ * A timestamptz column, or an expression such as sql`now()`, as whole
+ * milliseconds since the Unix epoch, cut, not rounded, as Go's UnixMilli cut
+ * them: `epochMillis('finished_at').as('finished_at')`.
+ */
+export const epochMillis = (time: string | RawBuilder<unknown>): RawBuilder<string> =>
+  sql<string>`floor(extract(epoch from ${typeof time === 'string' ? sql.ref(time) : time}) * 1000)::bigint::text`;
+
 /** epochMicros() of a nullable column: null where it is. */
 export const nullableEpochMicros = (column: string): RawBuilder<string | null> =>
   sql<string | null>`(extract(epoch from ${sql.ref(column)}) * 1000000)::bigint::text`;

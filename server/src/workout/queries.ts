@@ -5,7 +5,7 @@ import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../platform/db/schema';
-import { epochMicros, nullableEpochMicros } from '../platform/http/time';
+import { epochMicros, epochMillis, nullableEpochMicros } from '../platform/http/time';
 import type { RecordSet } from './records';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
@@ -15,9 +15,7 @@ const nullableFloat8 = (column: string) => sql<number | null>`${sql.ref(column)}
 
 /** Postgres's now(): the time the transaction started, which a Session started in it starts at, in milliseconds, cut, not rounded, so a name never comes from a later part of the day. */
 export async function transactionTime(db: Queries): Promise<number> {
-  const { rows } = await sql<{
-    now: string;
-  }>`SELECT floor(extract(epoch from now()) * 1000)::bigint::text AS now`.execute(db);
+  const { rows } = await sql<{ now: string }>`SELECT ${epochMillis(sql`now()`)} AS now`.execute(db);
   return Number(rows[0].now);
 }
 
@@ -479,7 +477,7 @@ export async function listFinishedSetsOfExercises(
 export async function listFinishedTimes(db: Queries, accountId: string): Promise<number[]> {
   const rows = await db
     .selectFrom('workout_sessions')
-    .select(sql<string>`(floor(extract(epoch from finished_at) * 1000))::bigint::text`.as('finished_at'))
+    .select(epochMillis('finished_at').as('finished_at'))
     .where('account_id', '=', accountId)
     .where('finished_at', 'is not', null)
     .execute();
