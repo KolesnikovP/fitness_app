@@ -44,6 +44,27 @@ test('an unknown route is a plain-text 404, as Go served it', async () => {
   expect(res.status).toBe(404);
   expect(res.headers['content-type']).toMatch(/^text\/plain/);
   expect(res.text).toBe('404 page not found\n');
+  expect(res.headers['x-content-type-options']).toBe('nosniff');
+});
+
+// Each answer is what the Go API's ServeMux gave, found by running it.
+describe('a known path with another method is a plain-text 405, as Go served it', () => {
+  test.each([
+    ['PUT', '/healthz', 'GET, HEAD'],
+    ['POST', '/routines/00000000-0000-0000-0000-000000000000', 'DELETE, GET, HEAD, PUT'],
+    ['PATCH', '/routines', 'GET, HEAD, POST'],
+    ['OPTIONS', '/routines', 'GET, HEAD, POST'],
+    ['PUT', '/exercises/x/image', 'GET, HEAD'],
+  ])('%s %s allows %s', async (method, path, allow) => {
+    // No token: Go answered before checking one.
+    const res = await app.http[method.toLowerCase() as 'put'](path);
+
+    expect(res.status).toBe(405);
+    expect(res.headers['allow']).toBe(allow);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.text).toBe('Method Not Allowed\n');
+  });
 });
 
 test('an ApiError becomes its status and the error body', async () => {
@@ -113,4 +134,44 @@ test('a body over 1 MB is invalid_json', async () => {
 
   expect(res.status).toBe(400);
   expect(res.body).toEqual(invalidJson);
+});
+
+// Go decoded the first JSON value, then refused any more data with its own
+// message, unless what followed began with } or ] (json.Decoder.More). Each
+// answer is what the Go API gave, found by running it.
+describe('data after the JSON value, as Go read it', () => {
+  const singleObject = {
+    error: { code: 'invalid_json', message: 'Request body must contain a single JSON object.' },
+  };
+
+  test.each(['{"name": "Squat"} {', '{"name": "Squat"}x', '{"name": "}"} 1'])(
+    '%s is not a single JSON object',
+    async (body) => {
+      const res = await app.http.post('/test-errors/echo').send(body);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual(singleObject);
+    },
+  );
+
+  test('a value the schema refuses is invalid_json first', async () => {
+    const res = await app.http.post('/test-errors/echo').send('{"weight": 100} x');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(invalidJson);
+  });
+
+  test.each(['{"name": "Squat"}}', '{"name": "Squat"} ]'])('%s is read, as Go read it', async (body) => {
+    const res = await app.http.post('/test-errors/echo').send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ name: 'Squat' });
+  });
+
+  test('a JSON null then more data is not a single JSON object', async () => {
+    const res = await app.http.post('/auth/login').send('null x');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(singleObject);
+  });
 });
