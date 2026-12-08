@@ -1,5 +1,5 @@
-# Checks the side of the repo a commit touches. Server tests need Postgres,
-# so they stay with `npm test` in server/.
+# Checks the side of the repo a commit touches. The server's e2e tests need
+# Postgres, so they stay with `npm run test:e2e` in server/.
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 
 # Runs each workspace's .lintstagedrc on its own staged files.
@@ -11,5 +11,5 @@ fi
 
 if echo "$staged" | grep -qE '^(server|packages)/'; then
   (cd packages/contracts && npm run typecheck) &&
-    (cd server && npm run typecheck && npm run lint) || exit 1
+    (cd server && npm run typecheck && npm run lint && npm test) || exit 1
 fi

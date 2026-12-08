@@ -48,6 +48,7 @@ jobs:
       - run: npm run format:check
       - run: npm run build
       - run: npm test
+      - run: npm run test:e2e
 
   client:
     runs-on: ubuntu-latest

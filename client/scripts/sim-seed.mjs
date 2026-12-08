@@ -12,7 +12,7 @@
 //   API_URL=http://localhost:8090 npm run sim-seed
 //
 // Logs the simulator out of whatever account it was in. Needs the API
-// (npm run dev in server/), and what scripts/sim-preflight.sh checks: a booted
+// (npm run start:dev in server/), and what scripts/sim-preflight.sh checks: a booted
 // simulator with Expo Go, and Metro (npm run dev).
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

@@ -1,4 +1,4 @@
-// Ported from backend/internal/auth/auth_test.go. TestHealthz lives in health.test.ts.
+// Ported from backend/internal/auth/auth_test.go. TestHealthz lives in health.e2e-spec.ts.
 import { randomUUID } from 'node:crypto';
 
 import { JwtService } from '@nestjs/jwt';

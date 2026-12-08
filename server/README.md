@@ -11,8 +11,9 @@ From the repo root, `npm install` once. Then, in `server/`:
 ```sh
 npm run db:up       # start Postgres in Docker
 npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
-npm run dev         # start the API on :8080, restarting on every change
-npm test            # integration tests against fitness_nest_test
+npm run start:dev   # start the API on :8080, restarting on every change
+npm test            # unit specs, *.spec.ts beside their source
+npm run test:e2e    # e2e tests, test/*.e2e-spec.ts, against fitness_nest_test
 npm run typecheck
 npm run lint
 ```
@@ -23,7 +24,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 
 | Variable            | Default                                                                       | Notes                                    |
 | ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
-| `JWT_SECRET`        | none (`npm run dev` sets a dev value)                                         | Required, at least 32 characters         |
+| `JWT_SECRET`        | none (`npm run start:dev` sets a dev value)                                   | Required, at least 32 characters         |
 | `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
 | `PORT`              | `8080`                                                                        |                                          |
 | `TOKEN_TTL_SECONDS` | `2592000` (30 days)                                                           | How long a login token lasts, in seconds |
@@ -44,7 +45,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
   - `clock.ts`: the `Clock`, which `common.module.ts` provides to every module. `configure-app.ts`: settings the API and the tests' app share.
   - `decorators/`: `@Public()` and `@AccountId()`. `exceptions/`: `ApiError`. `filters/`: the filter that sends every error in the API's shape. `pipes/`: the `ZodBody` pipe.
   - `utils/`: `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, `time.ts`, which writes a timestamp as Go's `time.Time` did, and `time-zone.ts`, Go's `time.LoadLocation` and wall clocks, through Intl.
-- `test/`: integration tests, and `test/support` for the harness.
+- `test/`: e2e tests (`*.e2e-spec.ts`), which run the whole app through supertest against the test database, and `test/support` for their harness. Unit specs (`*.spec.ts`) sit beside their source in `src/`.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
