@@ -33,7 +33,7 @@ async function call(method, path, token, body) {
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => {
-    console.error(`sim-seed: no API at ${api}; start it with npm run dev in server/`);
+    console.error(`sim-seed: no API at ${api}; start it with npm run start:dev in server/`);
     process.exit(1);
   });
   const json = res.status === 204 ? null : await res.json();

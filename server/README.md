@@ -12,6 +12,8 @@ From the repo root, `npm install` once. Then, in `server/`:
 npm run db:up       # start Postgres in Docker
 npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
 npm run start:dev   # start the API on :8080, restarting on every change
+npm start           # start the API once, without watching
+npm run start:prod  # run the built API (npm run build first); needs JWT_SECRET
 npm test            # unit specs, *.spec.ts beside their source
 npm run test:e2e    # e2e tests, test/*.e2e-spec.ts, against fitness_nest_test
 npm run typecheck
