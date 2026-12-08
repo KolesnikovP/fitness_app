@@ -6,6 +6,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "dev": "JWT_SECRET=${JWT_SECRET:-dev-only-secret-change-me-0123456789} nest start --watch",
+    "go-api": "./scripts/go-api.sh",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
