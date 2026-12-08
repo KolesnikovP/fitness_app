@@ -1,5 +1,6 @@
 import { JwtService } from '@nestjs/jwt';
 
+import { envSchema } from '../src/config/env';
 import { signUp } from './support/accounts';
 import type * as AppSupport from './support/app';
 import type { TestApp } from './support/app';
@@ -70,4 +71,32 @@ test('a login token lasts 30 days when TOKEN_TTL_SECONDS is unset', async () => 
   } finally {
     await app.close();
   }
+});
+
+describe('envSchema', () => {
+  const secret = 'a-secret-that-is-at-least-32-characters';
+
+  test('defaults PORT, DATABASE_URL and TOKEN_TTL_SECONDS', () => {
+    expect(envSchema.parse({ JWT_SECRET: secret })).toEqual({
+      DATABASE_URL: 'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
+      JWT_SECRET: secret,
+      PORT: 8080,
+      TOKEN_TTL_SECONDS: 2_592_000,
+    });
+  });
+
+  test('reads PORT and DATABASE_URL from the environment', () => {
+    const env = envSchema.parse({ JWT_SECRET: secret, PORT: '8081', DATABASE_URL: 'postgres://x/y' });
+
+    expect([env.PORT, env.DATABASE_URL]).toEqual([8081, 'postgres://x/y']);
+  });
+
+  test('reads an empty PORT or DATABASE_URL as unset', () => {
+    const env = envSchema.parse({ JWT_SECRET: secret, PORT: '', DATABASE_URL: '' });
+
+    expect([env.PORT, env.DATABASE_URL]).toEqual([
+      8080,
+      'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
+    ]);
+  });
 });
