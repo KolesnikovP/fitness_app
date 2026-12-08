@@ -4,7 +4,7 @@ Expo (SDK 57) / React Native app, using Expo Router.
 
 ## Run it
 
-Start the backend first (see `../backend/README.md`), then:
+Start the API first (see `../server/README.md`), then:
 
 ```sh
 npm install

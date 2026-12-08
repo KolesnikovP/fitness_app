@@ -1,9 +1,8 @@
 # Server
 
-The NestJS API backed by Postgres, replacing the Go API in `backend/`
-(docs/adr/0009-backend-is-nestjs.md). Until the switch, the client still talks
-to Go, and the two run side by side: Nest on port 8081, against its own
-`fitness_nest` and `fitness_nest_test` databases.
+The NestJS API backed by Postgres, which the client talks to. It replaced a Go
+API (docs/adr/0009-backend-is-nestjs.md) and keeps its HTTP behaviour: see
+[Behaviour kept from Go](#behaviour-kept-from-go).
 
 ## Run it
 
@@ -12,7 +11,7 @@ From the repo root, `npm install` once. Then, in `server/`:
 ```sh
 npm run db:up       # start Postgres in Docker
 npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
-npm run dev         # start the API on :8081, restarting on every change
+npm run dev         # start the API on :8080, restarting on every change
 npm test            # integration tests against fitness_nest_test
 npm run typecheck
 npm run lint
@@ -24,14 +23,14 @@ npm run lint
 | ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
 | `JWT_SECRET`        | none (`npm run dev` sets a dev value)                                         | Required, at least 32 characters         |
 | `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
-| `PORT`              | `8080` (`npm run dev` uses `8081`)                                            |                                          |
+| `PORT`              | `8080`                                                                        |                                          |
 | `TOKEN_TTL`         | `720h` (30 days)                                                              | A Go duration, such as `720h` or `1h30m` |
 | `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only                               |
 
 ## Layout
 
 - `src/main.ts`: entry point. `src/app.module.ts` imports every module; `src/health.controller.ts` serves `GET /healthz`.
-- `src/<module>`: one Nest module per domain area (`auth`, `user`, ...), each ported from `backend/internal/<module>`. A module:
+- `src/<module>`: one Nest module per domain area (`auth`, `user`, ...). A module:
   - owns its tables (docs/adr/0001-modules-own-their-tables.md): no query reads another module's tables. ESLint enforces it through `eslint-rules/own-tables.js`, whose `OWNERS` names each table's module;
   - imports `DatabaseModule` to inject the Database: it isn't global;
   - reaches another module only through a provider that module exports, behind an injection token;
@@ -40,7 +39,7 @@ npm run lint
 - `src/platform`: shared plumbing.
   - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module. `time-zone.ts`: Go's `time.LoadLocation` and wall clocks, through Intl.
   - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
+  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -51,15 +50,15 @@ npm run lint
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
+- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; so is one the schema takes with more data after it, with Go's "must contain a single JSON object"; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold. Read any time as a number through that file (`epochMicros`, `epochMillis` and their `nullable` forms), never `extract(epoch ...)` or `date_part` in a query: ESLint enforces it (`eslint-rules/epoch-in-time.js`).
 - Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
 
-## Porting from Go
+## Behaviour kept from Go
 
-Go is the source of truth for every behaviour. Settle a question about what it does by running it: a scratch `_test.go` under `backend/internal/`, deleted afterwards. Send it a raw body with `testutil.Do(t, srv, method, path, token, json.RawMessage(body))`. To see how a library behaves, read its source: the standard library at `$(go env GOROOT)/src/<pkg>`, a dependency at `$(go env GOMODCACHE)/<module>@<version>`, with the version from `backend/go.mod`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+The API was ported from Go and answers as Go did, down to status codes, error bodies, `null`s and missing keys: the client was built against it. Beyond the known differences listed below, a parity check replaying every route against both found none (#123). Its code is gone from the tree, but running it still settles what Go did. `npm run go-api` builds it from the last commit that has it (a58adc6) and serves it on :8070 against a fresh `fitness_go` database; send it the same request with `curl`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
 
 ### Known differences from Go
 

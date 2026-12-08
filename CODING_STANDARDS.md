@@ -8,7 +8,11 @@ Judgement calls for review. `npm run lint`, `typecheck` and `format:check` alrea
 
 - **A flow step used in more than one place is a helper in the package's test `support/` folder** (`client/__tests__/support/`, `server/test/support/`). A step through the app that more than one describe or test file takes, such as a Swap (`swap`), logging a row (`logSet`) or opening a finished workout (`openFinishedWorkout`), lives in `support/` with a doc comment saying what it does and what it waits for. A new test reuses the helper. Flag a diff that copies a step into a second describe or file, or that defines locally a helper `support/` already has. A fixture building one describe's own scenario, such as a `benchToday`, can stay local.
 
-- **Day and week boundaries are tested at pinned instants, in zones on both sides of UTC.** A backend test of anything that depends on the date, such as the Streak, runs at a pinned instant (`testutil.NewServerAt` in Go, `startApp({ now })` in `server/`) and builds every date from that instant. It checks one instant near the boundary, where the User's zone and UTC are on different days, and one well away from it. Where the User's time zone matters, it covers a zone behind UTC and one ahead, such as `America/Chicago` and `Europe/Rome`. Flag a test that reads the real clock for such dates, or covers only one side of UTC.
+- **Day and week boundaries are tested at pinned instants, in zones on both sides of UTC.** A backend test of anything that depends on the date, such as the Streak, runs at a pinned instant (`startApp({ now })`) and builds every date from that instant. It checks one instant near the boundary, where the User's zone and UTC are on different days, and one well away from it. Where the User's time zone matters, it covers a zone behind UTC and one ahead, such as `America/Chicago` and `Europe/Rome`. Flag a test that reads the real clock for such dates, or covers only one side of UTC.
+
+## Backend
+
+- **What Go answered is found by running it.** A server test or comment that says Go answered some way ("as Go served it") rests on a request sent to `npm run go-api` in `server/`, not on reading Go's code: json.Decoder, ServeMux and the database driver did things their code doesn't show. Flag such a claim when the diff or its PR doesn't say Go was run, and a finding of your own about Go's behaviour says whether you ran it or read it.
 
 ## UI
 

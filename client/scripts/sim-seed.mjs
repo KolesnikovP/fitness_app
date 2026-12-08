@@ -12,7 +12,7 @@
 //   API_URL=http://localhost:8090 npm run sim-seed
 //
 // Logs the simulator out of whatever account it was in. Needs the API
-// (backend: make dev), and what scripts/sim-preflight.sh checks: a booted
+// (npm run dev in server/), and what scripts/sim-preflight.sh checks: a booted
 // simulator with Expo Go, and Metro (npm run dev).
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +24,8 @@ try {
 }
 
 const api = process.env.API_URL ?? 'http://localhost:8080';
-const metro = `exp://127.0.0.1:${process.env.PORT ?? '8081'}`;
+const metroHttp = `http://127.0.0.1:${process.env.PORT ?? '8081'}`;
+const metro = metroHttp.replace('http', 'exp');
 
 async function call(method, path, token, body) {
   const res = await fetch(api + path, {
@@ -32,7 +33,7 @@ async function call(method, path, token, body) {
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => {
-    console.error(`sim-seed: no API at ${api}; start it with make dev in backend/`);
+    console.error(`sim-seed: no API at ${api}; start it with npm run dev in server/`);
     process.exit(1);
   });
   const json = res.status === 204 ? null : await res.json();
@@ -117,6 +118,24 @@ await logSets(session.id, overheadToday.id, [
   [40, 8],
   [40, 8],
 ]);
+
+// Expo Go drops a link that arrives while Metro is still building the app, so
+// the simulator would stay logged out: have Metro build it first.
+async function buildBundle() {
+  const fail = (why) => {
+    console.error(`sim-seed: Metro couldn't build the app (${why}); see npm run dev's output`);
+    process.exit(1);
+  };
+  const manifest = await fetch(metroHttp, {
+    headers: { 'expo-platform': 'ios', accept: 'application/expo+json,application/json' },
+  }).catch((err) => fail(err.message));
+  if (!manifest.ok) fail(`manifest ${manifest.status}`);
+  const { launchAsset } = await manifest.json();
+  const bundle = await fetch(launchAsset.url).catch((err) => fail(err.message));
+  if (!bundle.ok) fail(`bundle ${bundle.status}`);
+  await bundle.arrayBuffer();
+}
+await buildBundle();
 
 const link = `${metro}/--/dev-log-in?token=${encodeURIComponent(token)}&next=${encodeURIComponent('/workout/session')}`;
 execFileSync('xcrun', ['simctl', 'openurl', 'booted', link]);

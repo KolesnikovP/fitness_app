@@ -1,8 +1,7 @@
--- Runs once, when the data volume is first created.
--- The integration tests use their own database so they never touch dev data.
-CREATE DATABASE fitness_test OWNER fitness;
--- The Nest server's databases, kept apart from the Go API's while both exist
--- (docs/adr/0009-backend-is-nestjs.md). On an older volume, `npm run
--- db:create` in server/ and the server's tests create them instead.
+-- Runs once, when the data volume is first created: the server's database,
+-- and the integration tests' own, so they never touch dev data. On an older
+-- volume, `npm run db:create` in server/ and the server's tests create them
+-- instead. (The fitness database is the image's
+-- default, which only the old Go API used.)
 CREATE DATABASE fitness_nest OWNER fitness;
 CREATE DATABASE fitness_nest_test OWNER fitness;

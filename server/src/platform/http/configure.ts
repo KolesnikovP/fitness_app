@@ -1,7 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { json, type Request } from 'express';
+import { raw, type Request } from 'express';
 import type { IncomingMessage } from 'node:http';
+
+import { readJsonBody } from './json-body';
 
 /** The most a JSON request body may be, as in the Go API. */
 const MAX_JSON_BODY = '1mb';
@@ -23,34 +25,29 @@ export function sentFormBody(req: IncomingMessage): boolean {
   return !isJsonBody(req) && req.headers['content-length'] !== '0';
 }
 
-/** Requests whose body was there but empty, which body-parser reads as {}. */
-const emptyBodies = new WeakSet<IncomingMessage>();
-
 /**
  * Settings the API and the tests' app share, so tests run the same server
  * the API does. Call it before app.init() or app.listen().
  */
 export function configureApp(app: INestApplication): void {
   const expressApp = app as NestExpressApplication;
-  // Express's own parser, as Nest's useBodyParser leaves out verify. Nest
-  // adds no JSON parser of its own once one is installed.
-  expressApp.use(
-    json({
-      limit: MAX_JSON_BODY,
-      type: isJsonBody,
-      // Go decoded any JSON value: null reads as an empty body (ZodBody), and
-      // anything else that isn't an object is refused there.
-      strict: false,
-      verify: (req, _res, buf) => {
-        if (buf.length === 0) emptyBodies.add(req);
-      },
-    }),
-  );
-  // Go refused an empty body as invalid_json. body-parser reads it as {};
-  // clear it, so ZodBody sees no body. Routes that read none don't mind.
-  expressApp.use((req: Request, _res: unknown, next: () => void) => {
-    if (emptyBodies.has(req)) req.body = undefined;
-    next();
+  // The body's bytes, read by readJsonBody as Go's json.Decoder read them:
+  // JSON.parse alone can't tell data after the value from bad JSON. The app
+  // must be created with { bodyParser: false }, so Nest adds none of its own.
+  expressApp.use(raw({ limit: MAX_JSON_BODY, type: isJsonBody }));
+  expressApp.use((req: Request, _res: unknown, next: (err?: unknown) => void) => {
+    if (!Buffer.isBuffer(req.body)) {
+      next();
+      return;
+    }
+    try {
+      // An empty body reads as undefined, so ZodBody sees none, as Go
+      // refused one as invalid_json. Routes that read none don't mind.
+      req.body = readJsonBody(req.body.toString('utf8'));
+      next();
+    } catch (err) {
+      next(err);
+    }
   });
   // The Go API sent neither header; keep responses the same.
   expressApp.disable('x-powered-by');

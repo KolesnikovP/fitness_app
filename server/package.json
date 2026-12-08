@@ -5,7 +5,8 @@
   "scripts": {
     "build": "nest build",
     "start": "node dist/main.js",
-    "dev": "PORT=${PORT:-8081} JWT_SECRET=${JWT_SECRET:-dev-only-secret-change-me-0123456789} nest start --watch",
+    "dev": "JWT_SECRET=${JWT_SECRET:-dev-only-secret-change-me-0123456789} nest start --watch",
+    "go-api": "./scripts/go-api.sh",
     "test": "jest",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

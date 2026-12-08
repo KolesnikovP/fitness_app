@@ -1,7 +1,8 @@
 import type { PipeTransform } from '@nestjs/common';
 import { z } from 'zod';
 
-import { invalidJson } from './api-error';
+import { invalidJson, notSingleObject } from './api-error';
+import { TrailingData } from './json-body';
 
 /**
  * Validates a request body against a contracts schema:
@@ -16,6 +17,9 @@ import { invalidJson } from './api-error';
  *
  * With optional, a missing or empty body reads as {}, for a route whose Go
  * handler decoded the body only when it had one (r.ContentLength != 0).
+ *
+ * A body with more data after its JSON value (TrailingData) is checked
+ * against the schema first, then refused for that data, in Go's order.
  */
 export function ZodBody<T extends z.ZodObject>(
   schema: T,
@@ -26,6 +30,11 @@ export function ZodBody<T extends z.ZodObject>(
   }
   return {
     transform(value: unknown): z.infer<T> {
+      let trailing = false;
+      if (value instanceof TrailingData) {
+        trailing = true;
+        value = value.value;
+      }
       if (value === undefined) {
         if (!optional) throw invalidJson();
         value = {};
@@ -33,6 +42,7 @@ export function ZodBody<T extends z.ZodObject>(
       // Go decoded a JSON null into a struct as an empty one.
       const result = schema.safeParse(value === null ? {} : value);
       if (!result.success) throw invalidJson();
+      if (trailing) throw notSingleObject();
       return result.data;
     },
   };

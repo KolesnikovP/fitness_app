@@ -18,3 +18,8 @@ export class ApiError extends Error {
 export function invalidJson(): ApiError {
   return new ApiError(400, 'invalid_json', 'Request body must be valid JSON.');
 }
+
+/** Go's reply to a body with more data after the JSON value it decoded. */
+export function notSingleObject(): ApiError {
+  return new ApiError(400, 'invalid_json', 'Request body must contain a single JSON object.');
+}
