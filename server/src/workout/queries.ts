@@ -4,8 +4,8 @@
 import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
-import type { DB } from '../platform/db/schema';
-import { epochMicros, epochMillis, nullableEpochMicros } from '../platform/http/time';
+import type { DB } from '../database/schema';
+import { epochMicros, epochMillis, nullableEpochMicros } from '../common/utils/time';
 import type { RecordSet } from './records';
 
 export type Queries = Kysely<DB> | Transaction<DB>;

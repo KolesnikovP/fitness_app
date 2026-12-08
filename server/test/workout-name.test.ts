@@ -1,7 +1,7 @@
 // Ported from backend/internal/workout/name_test.go, and name_internal_test.go
 // as a unit test of givenName.
 import { givenName } from '../src/workout/name';
-import { loadLocation } from '../src/platform/time-zone';
+import { loadLocation } from '../src/common/utils/time-zone';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { getPost } from './support/posts';

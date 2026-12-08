@@ -3,12 +3,12 @@ import { type Routine, type RoutineSummary, type SaveRoutine, weightUnitSchema }
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import { EXERCISES, type Exercises } from '../exercise/exercises';
-import { type Database, InjectDatabase } from '../platform/db/database';
-import type { DB } from '../platform/db/schema';
-import { ApiError } from '../platform/http/api-error';
-import { charCount, trimSpace } from '../platform/http/text';
-import { epochMicros, goTime } from '../platform/http/time';
-import { parseUuid } from '../platform/http/uuid';
+import { type Database, InjectDatabase } from '../database/database.module';
+import type { DB } from '../database/schema';
+import { ApiError } from '../common/exceptions/api-error';
+import { charCount, trimSpace } from '../common/utils/text';
+import { epochMicros, goTime } from '../common/utils/time';
+import { parseUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, type Routines, type SlotInput } from './routines';
 
 // Limits matching the routines and exercise_slots CHECK constraints.

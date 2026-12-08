@@ -1,15 +1,14 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 
-import { CONFIG } from '../platform/config.module';
-import type { Config } from '../platform/config';
+import type { Env } from '../config/env';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Issues and verifies HS256 JWT bearer tokens whose subject is the account
- * ID, with the same claims, TTL and secret as the Go API's token.go, so a
- * token either API issued is accepted by the other (ADR 0002). Tokens use
+ * ID (ADR 0002), valid for TOKEN_TTL_SECONDS. Tokens use
  * the real time, not the Clock: a test that pins the Clock still gets
  * tokens that are valid now.
  */
@@ -17,14 +16,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export class Tokens {
   constructor(
     private readonly jwt: JwtService,
-    @Inject(CONFIG) private readonly config: Config,
+    private readonly config: ConfigService<Env, true>,
   ) {}
+
+  private get secret(): string {
+    return this.config.get('JWT_SECRET', { infer: true });
+  }
 
   issue(accountId: string): Promise<string> {
     // Go's claims are sub, iat and exp, in whole seconds.
     return this.jwt.signAsync(
       { sub: accountId },
-      { secret: this.config.jwtSecret, algorithm: 'HS256', expiresIn: Math.floor(this.config.tokenTtlMs / 1000) },
+      { secret: this.secret, algorithm: 'HS256', expiresIn: this.config.get('TOKEN_TTL_SECONDS', { infer: true }) },
     );
   }
 
@@ -35,7 +38,7 @@ export class Tokens {
   async verify(token: string): Promise<string | undefined> {
     let claims: { sub?: unknown; exp?: unknown };
     try {
-      claims = await this.jwt.verifyAsync(token, { secret: this.config.jwtSecret, algorithms: ['HS256'] });
+      claims = await this.jwt.verifyAsync(token, { secret: this.secret, algorithms: ['HS256'] });
     } catch {
       return undefined;
     }

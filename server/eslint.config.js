@@ -6,16 +6,16 @@ const ownTables = require('./eslint-rules/own-tables');
 
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
 const trimsAsGo =
-  "Trim with trimSpace (src/platform/http/text.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
+  "Trim with trimSpace (src/common/utils/text.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
 
 module.exports = tseslint.config(
   { ignores: ['dist/', 'tmp/'] },
   ...tseslint.configs.recommended,
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/platform/clock.ts'],
+    ignores: ['src/common/clock.ts'],
     rules: {
-      // Server code reads the time only through the Clock (src/platform/clock.ts).
+      // Server code reads the time only through the Clock (src/common/clock.ts).
       'no-restricted-syntax': [
         'error',
         { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: readsTheClock },
@@ -30,7 +30,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/platform/http/api-error.filter.ts'],
+    ignores: ['src/common/filters/api-error.filter.ts'],
     rules: {
       // Every error the client sees is an ApiError, so it keeps the API's
       // error shape. The filter alone imports HttpException, to recognise
@@ -42,13 +42,13 @@ module.exports = tseslint.config(
             {
               regex: '^@nestjs/common$',
               importNamePattern: 'Exception$',
-              message: 'Throw ApiError (src/platform/http/api-error.ts), never a Nest HttpException.',
+              message: 'Throw ApiError (src/common/exceptions/api-error.ts), never a Nest HttpException.',
             },
             {
               regex: '^@nestjs/common$',
               importNames: ['Query'],
               message:
-                "Read a query parameter with queryValue (src/platform/http/query.ts), as Go's r.URL.Query().Get did: Express turns a repeated one into an array.",
+                "Read a query parameter with queryValue (src/common/utils/query.ts), as Go's r.URL.Query().Get did: Express turns a repeated one into an array.",
             },
           ],
         },
@@ -73,7 +73,7 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/platform/http/time.ts'],
+    ignores: ['src/common/utils/time.ts'],
     rules: { 'fitness/epoch-in-time': 'error' },
   },
   {

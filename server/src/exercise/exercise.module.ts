@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 
-import { DatabaseModule } from '../platform/db/database';
+import { DatabaseModule } from '../database/database.module';
 import { ExerciseController } from './exercise.controller';
 import { ExerciseService } from './exercise.service';
 import { EXERCISES } from './exercises';

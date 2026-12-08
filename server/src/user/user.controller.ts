@@ -2,14 +2,14 @@ import { Body, Controller, Delete, Get, Inject, Patch, Put, Req, Res } from '@ne
 import { type Me, type ProfileCounts, type UpdateMe, updateMeSchema } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
-import { AccountId } from '../auth/auth.guard';
-import { Clock } from '../platform/clock';
-import { ApiError } from '../platform/http/api-error';
-import { queryValue } from '../platform/http/query';
-import { sendImmutable } from '../platform/http/send-immutable';
-import { imageType, readUploadedFile } from '../platform/http/upload';
-import { ZodBody } from '../platform/http/zod-body';
-import { loadLocation } from '../platform/time-zone';
+import { AccountId } from '../common/decorators/account-id.decorator';
+import { Clock } from '../common/clock';
+import { ApiError } from '../common/exceptions/api-error';
+import { queryValue } from '../common/utils/query';
+import { sendImmutable } from '../common/utils/send-immutable';
+import { imageType, readUploadedFile } from '../common/utils/upload';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { loadLocation } from '../common/utils/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
 

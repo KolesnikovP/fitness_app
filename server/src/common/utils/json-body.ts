@@ -1,4 +1,4 @@
-import { invalidJson } from './api-error';
+import { invalidJson } from '../exceptions/api-error';
 
 /**
  * A body whose first JSON value was followed by more data. Go decoded the

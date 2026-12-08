@@ -1,4 +1,4 @@
-import { charCount, trimSpace } from '../src/platform/http/text';
+import { charCount, trimSpace } from '../src/common/utils/text';
 
 // Go's strings.TrimSpace trims what unicode.IsSpace calls space.
 test.each([

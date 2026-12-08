@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
 
-import { Public } from '../src/auth/auth.guard';
-import { ApiError } from '../src/platform/http/api-error';
-import { ZodBody } from '../src/platform/http/zod-body';
+import { Public } from '../src/common/decorators/public.decorator';
+import { ApiError } from '../src/common/exceptions/api-error';
+import { ZodBody } from '../src/common/pipes/zod-body.pipe';
 import { startApp, type TestApp } from './support/app';
 
 const echoSchema = z.strictObject({ name: z.string(), reps: z.number().optional() });

@@ -2,10 +2,10 @@ import { Body, Controller, Delete, Get, Param, Patch, Put, Req, Res } from '@nes
 import { type Post, type PostList, type UpdatePost, updatePostSchema } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
-import { AccountId } from '../auth/auth.guard';
-import { sendImmutable } from '../platform/http/send-immutable';
-import { imageType, readUploadedFile } from '../platform/http/upload';
-import { ZodBody } from '../platform/http/zod-body';
+import { AccountId } from '../common/decorators/account-id.decorator';
+import { sendImmutable } from '../common/utils/send-immutable';
+import { imageType, readUploadedFile } from '../common/utils/upload';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
 import { FeedService } from './feed.service';
 
 /**

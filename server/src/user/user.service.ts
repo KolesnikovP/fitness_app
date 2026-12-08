@@ -4,10 +4,10 @@ import { sql } from 'kysely';
 
 import { ACCOUNTS, type Accounts } from '../auth/accounts';
 import { unauthorized } from '../auth/auth.guard';
-import { type Database, InjectDatabase } from '../platform/db/database';
-import { ApiError } from '../platform/http/api-error';
-import { charCount, trimSpace } from '../platform/http/text';
-import type { ImageType } from '../platform/http/upload';
+import { type Database, InjectDatabase } from '../database/database.module';
+import { ApiError } from '../common/exceptions/api-error';
+import { charCount, trimSpace } from '../common/utils/text';
+import type { ImageType } from '../common/utils/upload';
 
 /** The most characters a User's name has. */
 const MAX_NAME_CHARS = 50;

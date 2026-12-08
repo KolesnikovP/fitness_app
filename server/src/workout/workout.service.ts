@@ -27,11 +27,11 @@ import {
 
 import { unauthorized } from '../auth/auth.guard';
 import { EXERCISES, type Exercises } from '../exercise/exercises';
-import { type Database, InjectDatabase } from '../platform/db/database';
-import { ApiError } from '../platform/http/api-error';
-import { charCount, compare, trimSpace } from '../platform/http/text';
-import { goTime } from '../platform/http/time';
-import { parseUuid } from '../platform/http/uuid';
+import { type Database, InjectDatabase } from '../database/database.module';
+import { ApiError } from '../common/exceptions/api-error';
+import { charCount, compare, trimSpace } from '../common/utils/text';
+import { goTime } from '../common/utils/time';
+import { parseUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
 import { PROFILES, type Profiles } from '../user/profiles';
 import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';

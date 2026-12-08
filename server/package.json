@@ -12,14 +12,15 @@
     "lint": "eslint .",
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait",
     "db:down": "docker compose -f ../docker-compose.yml down",
-    "db:codegen": "kysely-codegen --dialect postgres --url \"${DATABASE_URL:-postgres://fitness:fitness@localhost:5432/fitness_nest}\" --out-file src/platform/db/schema.ts --exclude-pattern 'kysely_migration*'",
-    "db:create": "nest build && node dist/platform/db/create-database-cli.js",
+    "db:codegen": "kysely-codegen --dialect postgres --url \"${DATABASE_URL:-postgres://fitness:fitness@localhost:5432/fitness_nest}\" --out-file src/database/schema.ts --exclude-pattern 'kysely_migration*'",
+    "db:create": "nest build && node dist/database/create-database-cli.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fitness/contracts": "*",
     "@nestjs/common": "^12.6.3",
+    "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
     "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-express": "^12.6.3",

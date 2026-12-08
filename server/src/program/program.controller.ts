@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { type Routine, type RoutineList, type SaveRoutine, saveRoutineSchema } from '@fitness/contracts';
 
-import { AccountId } from '../auth/auth.guard';
-import { parseUuid } from '../platform/http/uuid';
-import { ZodBody } from '../platform/http/zod-body';
+import { AccountId } from '../common/decorators/account-id.decorator';
+import { parseUuid } from '../common/utils/uuid';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
 import { ProgramService, routineNotFound, toRoutineInput } from './program.service';
 
 /** The id in a Routine's path; routine_not_found if it isn't a UUID. */

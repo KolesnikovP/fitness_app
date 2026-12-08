@@ -3,17 +3,18 @@ import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
+import { ConfigService } from '@nestjs/config';
+
 import { AppModule } from './app.module';
-import { CONFIG } from './platform/config.module';
-import type { Config } from './platform/config';
-import { configureApp } from './platform/http/configure';
+import { configureApp } from './common/configure-app';
+import type { Env } from './config/env';
 
 async function main(): Promise<void> {
   // configureApp installs the only body parser.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app);
   app.enableShutdownHooks();
-  const { port } = app.get<Config>(CONFIG);
+  const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });
   await app.listen(port);
   Logger.log(`api listening on :${port}`, 'main');
 }

@@ -4,7 +4,7 @@
 // millisecond.
 import { sql } from 'kysely';
 
-import { connect, type Database } from '../src/platform/db/setup';
+import { connect, type Database } from '../src/database/database';
 import { transactionTime } from '../src/workout/queries';
 import { TEST_DATABASE_URL } from './support/database';
 

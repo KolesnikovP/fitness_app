@@ -1,8 +1,8 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { type AuthResponse, type EmailAndPassword, emailAndPasswordSchema } from '@fitness/contracts';
 
-import { ZodBody } from '../platform/http/zod-body';
-import { Public } from './auth.guard';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 
 /** Ported from backend/internal/auth/handler.go. */

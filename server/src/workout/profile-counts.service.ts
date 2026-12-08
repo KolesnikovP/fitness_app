@@ -3,10 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ProfileCounts } from '@fitness/contracts';
 
 import { EXERCISES, type Exercises } from '../exercise/exercises';
-import { type Database, InjectDatabase } from '../platform/db/database';
+import { type Database, InjectDatabase } from '../database/database.module';
 import { personalRecords } from './personal-records';
 import { listFinishedExerciseIds, listFinishedTimes } from './queries';
-import { type Location, wallClock } from '../platform/time-zone';
+import { type Location, wallClock } from '../common/utils/time-zone';
 import type { Workouts } from './workouts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

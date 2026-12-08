@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { raw, type Request } from 'express';
 import type { IncomingMessage } from 'node:http';
 
-import { readJsonBody } from './json-body';
+import { readJsonBody } from './utils/json-body';
 
 /** The most a JSON request body may be, as in the Go API. */
 const MAX_JSON_BODY = '1mb';

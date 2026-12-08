@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Transaction } from 'kysely';
 
 import type { ProfileCreator } from '../auth/profile-creator';
-import type { DB } from '../platform/db/schema';
+import type { DB } from '../database/schema';
 
 /**
  * The user module's side of sign-up: the new account's Profile, written in

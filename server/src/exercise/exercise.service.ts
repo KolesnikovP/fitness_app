@@ -10,11 +10,11 @@ import {
 import { sql } from 'kysely';
 
 import { unauthorized } from '../auth/auth.guard';
-import { type Database, InjectDatabase } from '../platform/db/database';
-import { ApiError } from '../platform/http/api-error';
-import { mediaType, type MediaType } from '../platform/http/upload';
-import { charCount, trimSpace } from '../platform/http/text';
-import { parseUuid } from '../platform/http/uuid';
+import { type Database, InjectDatabase } from '../database/database.module';
+import { ApiError } from '../common/exceptions/api-error';
+import { mediaType, type MediaType } from '../common/utils/upload';
+import { charCount, trimSpace } from '../common/utils/text';
+import { parseUuid } from '../common/utils/uuid';
 import type { Exercises } from './exercises';
 
 const MUSCLE_GROUPS: readonly string[] = muscleGroupSchema.options;

@@ -2,7 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { PROFILE_CREATOR } from '../auth/profile-creator';
-import { DatabaseModule } from '../platform/db/database';
+import { DatabaseModule } from '../database/database.module';
 import { WorkoutModule } from '../workout/workout.module';
 import { ProfileCreatorService } from './profile-creator.service';
 import { PROFILES, ProfilesService } from './profiles';
