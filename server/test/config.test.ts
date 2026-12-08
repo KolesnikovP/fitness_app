@@ -1,38 +1,73 @@
-import { loadConfig } from '../src/platform/config';
+import { JwtService } from '@nestjs/jwt';
 
-const secret = 'a-secret-that-is-at-least-32-characters';
+import { signUp } from './support/accounts';
+import type * as AppSupport from './support/app';
+import type { TestApp } from './support/app';
 
-test('defaults match the Go API, apart from the database name', () => {
-  expect(loadConfig({ JWT_SECRET: secret })).toEqual({
-    databaseUrl: 'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
-    jwtSecret: secret,
-    port: 8080,
-    tokenTtlMs: 2_592_000_000, // 30 days
-  });
+/** A login token's lifetime, from its claims. */
+const lifetimeSeconds = (token: string) => {
+  const { exp, iat } = new JwtService().decode<{ exp: number; iat: number }>(token);
+  return exp - iat;
+};
+
+/**
+ * Starts the app with env in place of the test environment's variables (an
+ * undefined value removes one). The app reads its environment when its
+ * modules are first loaded, so this loads a fresh copy of them.
+ */
+async function startWith(env: Record<string, string | undefined>): Promise<TestApp> {
+  const saved = process.env;
+  process.env = { ...saved };
+  for (const [name, value] of Object.entries(env)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  try {
+    let app: TestApp | undefined;
+    await jest.isolateModulesAsync(async () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { startApp } = require('./support/app') as typeof AppSupport;
+      app = await startApp();
+    });
+    return app!;
+  } finally {
+    process.env = saved;
+  }
+}
+
+test('the server refuses to start without JWT_SECRET', async () => {
+  await expect(startWith({ JWT_SECRET: undefined })).rejects.toThrow('JWT_SECRET');
 });
 
-test('JWT_SECRET is required and at least 32 characters', () => {
-  expect(() => loadConfig({})).toThrow('JWT_SECRET');
-  expect(() => loadConfig({ JWT_SECRET: 'short' })).toThrow('JWT_SECRET');
+test('the server refuses to start with a JWT_SECRET under 32 characters', async () => {
+  await expect(startWith({ JWT_SECRET: 'x'.repeat(31) })).rejects.toThrow('JWT_SECRET');
 });
 
-test.each([
-  ['720h', 2_592_000_000],
-  ['1h30m', 5_400_000],
-  ['1.5h', 5_400_000],
-  ['90s', 90_000],
-  ['250ms', 250],
-])('TOKEN_TTL %s is read as a Go duration', (raw, ms) => {
-  expect(loadConfig({ JWT_SECRET: secret, TOKEN_TTL: raw }).tokenTtlMs).toBe(ms);
+test.each(['0', '-60', '1.5', '720h', 'soon', ''])(
+  'the server refuses to start with TOKEN_TTL_SECONDS %j',
+  async (ttl) => {
+    await expect(startWith({ TOKEN_TTL_SECONDS: ttl })).rejects.toThrow('TOKEN_TTL_SECONDS');
+  },
+);
+
+test('TOKEN_TTL_SECONDS sets how long a login token lasts', async () => {
+  const app = await startWith({ TOKEN_TTL_SECONDS: '90' });
+  try {
+    const { token } = await signUp(app);
+
+    expect(lifetimeSeconds(token)).toBe(90);
+  } finally {
+    await app.close();
+  }
 });
 
-test.each(['30', '30d', 'h', '-1h', '0'])('TOKEN_TTL %s is refused', (raw) => {
-  expect(() => loadConfig({ JWT_SECRET: secret, TOKEN_TTL: raw })).toThrow('TOKEN_TTL');
-});
+test('a login token lasts 30 days when TOKEN_TTL_SECONDS is unset', async () => {
+  const app = await startWith({ TOKEN_TTL_SECONDS: undefined });
+  try {
+    const { token } = await signUp(app);
 
-test('PORT and DATABASE_URL are read from the environment', () => {
-  const config = loadConfig({ JWT_SECRET: secret, PORT: '8081', DATABASE_URL: 'postgres://x/y' });
-
-  expect(config.port).toBe(8081);
-  expect(config.databaseUrl).toBe('postgres://x/y');
+    expect(lifetimeSeconds(token)).toBe(2_592_000); // 30 days
+  } finally {
+    await app.close();
+  }
 });

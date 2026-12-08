@@ -1,4 +1,4 @@
-import { createAndMigrate } from '../../src/platform/db/setup';
+import { createAndMigrate } from '../../src/database/database';
 import { TEST_DATABASE_URL } from './database';
 
 // Runs once before every test file: creates the test database if needed and

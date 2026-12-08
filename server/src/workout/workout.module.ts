@@ -1,7 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 
 import { ExerciseModule } from '../exercise/exercise.module';
-import { DatabaseModule } from '../platform/db/database';
+import { DatabaseModule } from '../database/database.module';
 import { ProgramModule } from '../program/program.module';
 import { UserModule } from '../user/user.module';
 import { ProfileCountsService } from './profile-counts.service';

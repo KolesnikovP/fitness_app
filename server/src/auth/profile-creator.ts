@@ -1,6 +1,6 @@
 import type { Transaction } from 'kysely';
 
-import type { DB } from '../platform/db/schema';
+import type { DB } from '../database/schema';
 
 /**
  * Creates the Profile that belongs to a new account, inside the sign-up

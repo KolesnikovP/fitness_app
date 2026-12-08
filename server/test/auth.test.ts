@@ -162,7 +162,7 @@ describe('AuthenticatedRequests', () => {
 
     expect(header).toEqual({ alg: 'HS256', typ: 'JWT' });
     expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'sub']);
-    // The test app's TOKEN_TTL is an hour.
+    // The test app's TOKEN_TTL_SECONDS is an hour (test/support/env.ts).
     expect(payload.exp - payload.iat).toBe(3600);
   });
 });

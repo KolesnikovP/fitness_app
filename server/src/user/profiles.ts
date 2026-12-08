@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type UnitPreference, unitPreferenceSchema } from '@fitness/contracts';
 
-import { type Database, InjectDatabase } from '../platform/db/database';
+import { type Database, InjectDatabase } from '../database/database.module';
 
 /**
  * What other modules may know about Profiles, without reading the profiles

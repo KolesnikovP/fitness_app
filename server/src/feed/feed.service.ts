@@ -1,10 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Post, PostList, Session, UpdatePost } from '@fitness/contracts';
 
-import { type Database, InjectDatabase } from '../platform/db/database';
-import { ApiError } from '../platform/http/api-error';
-import { charCount } from '../platform/http/text';
-import { parseUuid } from '../platform/http/uuid';
+import { type Database, InjectDatabase } from '../database/database.module';
+import { ApiError } from '../common/exceptions/api-error';
+import { charCount } from '../common/utils/text';
+import { parseUuid } from '../common/utils/uuid';
 import { SESSIONS, type Sessions } from '../workout/sessions';
 import * as q from './queries';
 

@@ -19,12 +19,14 @@ npm run lint
 
 ## Environment
 
+The server checks these against `src/config/env.ts` when it starts, and refuses to start if one is wrong.
+
 | Variable            | Default                                                                       | Notes                                    |
 | ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
 | `JWT_SECRET`        | none (`npm run dev` sets a dev value)                                         | Required, at least 32 characters         |
 | `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
 | `PORT`              | `8080`                                                                        |                                          |
-| `TOKEN_TTL`         | `720h` (30 days)                                                              | A Go duration, such as `720h` or `1h30m` |
+| `TOKEN_TTL_SECONDS` | `2592000` (30 days)                                                           | How long a login token lasts, in seconds |
 | `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only                               |
 
 ## Layout
@@ -36,16 +38,18 @@ npm run lint
   - reaches another module only through a provider that module exports, behind an injection token;
   - runs a write that spans modules in the caller's Kysely transaction, passed in;
   - imports a module that needs it back (as auth and user need each other) with `forwardRef`, and keeps the providers out of a cycle: at least one of the two exports a provider that injects nothing from the other, as user's `profile-creator.service.ts` does for auth. If each side's exported provider injected from the other, Nest would refuse to start.
-- `src/platform`: shared plumbing.
-  - `config.ts`: settings. `clock.ts`: the `Clock`. `config.module.ts` provides both to every module. `time-zone.ts`: Go's `time.LoadLocation` and wall clocks, through Intl.
-  - `db/`: the Kysely `Database` (inject with `@InjectDatabase()`), its migrations, `setup.ts` to connect and migrate, and `schema.ts`, the table types generated from the database.
-  - `http/`: `ApiError`, the filter that sends every error in the API's shape, the `ZodBody` pipe, `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time.ts`, which writes a timestamp as Go's `time.Time` did.
+- `src/config`: settings. `env.ts` is the zod schema of the environment; `config.module.ts` loads it through `@nestjs/config`. Read a setting through an injected `ConfigService<Env, true>`: `config.get('PORT', { infer: true })`.
+- `src/database`: `database.module.ts`, the `DatabaseModule` and the Kysely `Database` (inject with `@InjectDatabase()`); `database.ts` to connect and migrate; `migrations/`; and `schema.ts`, the table types generated from the database.
+- `src/common`: shared plumbing.
+  - `clock.ts`: the `Clock`, which `common.module.ts` provides to every module. `configure-app.ts`: settings the API and the tests' app share.
+  - `decorators/`: `@Public()` and `@AccountId()`. `exceptions/`: `ApiError`. `filters/`: the filter that sends every error in the API's shape. `pipes/`: the `ZodBody` pipe.
+  - `utils/`: `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, `time.ts`, which writes a timestamp as Go's `time.Time` did, and `time-zone.ts`, Go's `time.LoadLocation` and wall clocks, through Intl.
 - `test/`: integration tests, and `test/support` for the harness.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
 ## Writing a handler
 
-- Every route needs a bearer token unless its controller or handler is `@Public()` (`src/auth/auth.guard.ts`). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
+- Every route needs a bearer token unless its controller or handler is `@Public()` (`src/common/decorators/public.decorator.ts`; `src/auth/auth.guard.ts` checks it). Read the caller's account ID with `@AccountId()`. The guard checks only the token: a handler that loads the account answers a missing one with `unauthorized()`.
 - Read an upload with `readUploadedFile(req)`, then `imageType(data)` for an image: they answer `missing_file`, `media_too_large` and `unsupported_media_type` as Go did. `mediaType(data)` also takes a GIF, and leaves the error to the caller. Where Go found the resource before reading the file, pass the service a reader (`() => readUploadedFile(req)`) and call it after the lookup, so its 404 comes before `missing_file`, as `ExerciseService.setMedia` and `FeedService.setPhoto` do.
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
@@ -54,7 +58,7 @@ npm run lint
 - Throw `ApiError(status, code, message)` for every error the client should see, never Nest's `HttpException`s (ESLint enforces it). Anything else becomes a logged, generic 500.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Send a timestamp as `goTime(micros)`, reading the column with `epochMicros(col)` from the same file: Go wrote it in the server's time zone, to the microsecond, which a JS `Date` can't hold. Read any time as a number through that file (`epochMicros`, `epochMillis` and their `nullable` forms), never `extract(epoch ...)` or `date_part` in a query: ESLint enforces it (`eslint-rules/epoch-in-time.js`).
-- Read the time from the injected `Clock`, never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
+- Read the time from the injected `Clock` (`src/common/clock.ts`), never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
 
 ## Behaviour kept from Go
 
@@ -77,9 +81,9 @@ Accepted, as Go's answer was a database error:
 
 ## Changing the schema
 
-1. Add a migration, `src/platform/db/migrations/000NN_name.ts`, and list it in `migrations/index.ts`. Migrations apply on startup.
+1. Add a migration, `src/database/migrations/000NN_name.ts`, and list it in `migrations/index.ts`. Migrations apply on startup.
 2. Run `npm run db:create` (or start the server) to apply it, then `npm run db:codegen` to regenerate `schema.ts`, and commit both.
 
 ## Tests
 
-Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first. `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.
+Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first, and `test/support/env.ts` sets the environment the app reads (a token TTL of an hour, the test secret and database). `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.

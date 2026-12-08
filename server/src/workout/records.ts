@@ -16,8 +16,8 @@
 // set so far, so the User hears of one as soon as they log it.
 import type { Best, Bests, BestSet, RecordTier, WeightUnit } from '@fitness/contracts';
 
-import { goTime } from '../platform/http/time';
-import { compare } from '../platform/http/text';
+import { goTime } from '../common/utils/time';
+import { compare } from '../common/utils/text';
 import { estimated1RM, inUnit, kgOf } from './stats';
 
 /** A Set's Estimated 1RM beats every earlier one. */

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { ExerciseModule } from '../exercise/exercise.module';
-import { DatabaseModule } from '../platform/db/database';
+import { DatabaseModule } from '../database/database.module';
 import { ProgramController } from './program.controller';
 import { ProgramService } from './program.service';
 import { ROUTINES } from './routines';

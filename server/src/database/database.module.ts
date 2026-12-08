@@ -1,10 +1,10 @@
 import { Inject, Module, type OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
-import { CONFIG } from '../config.module';
-import type { Config } from '../config';
-import { connect, type Database, migrate } from './setup';
+import type { Env } from '../config/env';
+import { connect, type Database, migrate } from './database';
 
-export type { Database } from './setup';
+export type { Database } from './database';
 
 /** The injection token for the Database. Inject it with @InjectDatabase(). */
 export const DATABASE = Symbol('DATABASE');
@@ -15,9 +15,9 @@ export const InjectDatabase = () => Inject(DATABASE);
   providers: [
     {
       provide: DATABASE,
-      inject: [CONFIG],
-      useFactory: async (config: Config): Promise<Database> => {
-        const db = connect(config.databaseUrl);
+      inject: [ConfigService],
+      useFactory: async (config: ConfigService<Env, true>): Promise<Database> => {
+        const db = connect(config.get('DATABASE_URL', { infer: true }));
         try {
           await migrate(db);
         } catch (err) {

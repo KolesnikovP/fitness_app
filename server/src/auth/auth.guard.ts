@@ -1,22 +1,14 @@
-import { type CanActivate, createParamDecorator, type ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Request } from 'express';
 
-import { ApiError } from '../platform/http/api-error';
+import type { AuthenticatedRequest } from '../common/decorators/account-id.decorator';
+import { IS_PUBLIC } from '../common/decorators/public.decorator';
+import { ApiError } from '../common/exceptions/api-error';
 import { Tokens } from './tokens';
-
-const IS_PUBLIC = Symbol('IS_PUBLIC');
-
-/** Lets a route be called without a token. Every other route needs one. */
-export const Public = () => SetMetadata(IS_PUBLIC, true);
 
 /** The 401 for a request without a valid token, or whose account is gone. */
 export function unauthorized(): ApiError {
   return new ApiError(401, 'unauthorized', 'Log in to continue.');
-}
-
-interface AuthenticatedRequest extends Request {
-  accountId?: string;
 }
 
 /**
@@ -49,10 +41,3 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 }
-
-/** The caller's account ID, on a route that isn't @Public(). */
-export const AccountId = createParamDecorator((_data: unknown, context: ExecutionContext): string => {
-  const accountId = context.switchToHttp().getRequest<AuthenticatedRequest>().accountId;
-  if (!accountId) throw new Error('@AccountId() on a route without a verified token');
-  return accountId;
-});

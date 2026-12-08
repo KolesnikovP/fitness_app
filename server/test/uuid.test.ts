@@ -1,4 +1,4 @@
-import { parseUuid } from '../src/platform/http/uuid';
+import { parseUuid } from '../src/common/utils/uuid';
 
 const ID = '0123abcd-4567-89ef-0123-456789abcdef';
 

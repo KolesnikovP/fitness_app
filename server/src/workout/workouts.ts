@@ -1,6 +1,6 @@
 import type { ProfileCounts } from '@fitness/contracts';
 
-import type { Location } from '../platform/time-zone';
+import type { Location } from '../common/utils/time-zone';
 
 /**
  * What other modules may know of an account's workouts, without reading the

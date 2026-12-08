@@ -1,6 +1,6 @@
 import type { Request } from 'express';
 
-import { queryValue } from '../src/platform/http/query';
+import { queryValue } from '../src/common/utils/query';
 
 const at = (originalUrl: string) => ({ originalUrl }) as Request;
 

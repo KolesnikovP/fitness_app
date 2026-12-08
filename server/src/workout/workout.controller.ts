@@ -25,11 +25,11 @@ import {
 } from '@fitness/contracts';
 import type { Request } from 'express';
 
-import { AccountId } from '../auth/auth.guard';
-import { invalidJson } from '../platform/http/api-error';
-import { sentFormBody } from '../platform/http/configure';
-import { queryValue } from '../platform/http/query';
-import { ZodBody } from '../platform/http/zod-body';
+import { AccountId } from '../common/decorators/account-id.decorator';
+import { invalidJson } from '../common/exceptions/api-error';
+import { sentFormBody } from '../common/configure-app';
+import { queryValue } from '../common/utils/query';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
 import { WorkoutService } from './workout.service';
 
 /**

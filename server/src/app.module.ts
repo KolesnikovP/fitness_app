@@ -5,9 +5,10 @@ import { AuthModule } from './auth/auth.module';
 import { ExerciseModule } from './exercise/exercise.module';
 import { FeedModule } from './feed/feed.module';
 import { HealthController } from './health.controller';
-import { ConfigModule } from './platform/config.module';
-import { DatabaseModule } from './platform/db/database';
-import { ApiErrorFilter } from './platform/http/api-error.filter';
+import { CommonModule } from './common/common.module';
+import { ApiErrorFilter } from './common/filters/api-error.filter';
+import { AppConfigModule } from './config/config.module';
+import { DatabaseModule } from './database/database.module';
 import { ProgramModule } from './program/program.module';
 import { UserModule } from './user/user.module';
 import { WorkoutModule } from './workout/workout.module';
@@ -15,7 +16,8 @@ import { WorkoutModule } from './workout/workout.module';
 // Each domain module, ported from backend/ (docs/adr/0009-backend-is-nestjs.md).
 @Module({
   imports: [
-    ConfigModule,
+    AppConfigModule,
+    CommonModule,
     DatabaseModule,
     AuthModule,
     UserModule,

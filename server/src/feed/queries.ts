@@ -3,8 +3,8 @@
 // the epoch, as Go's UnixMilli gave them for a photo's URL.
 import { type Kysely, sql, type Transaction } from 'kysely';
 
-import type { DB } from '../platform/db/schema';
-import { nullableEpochMillis } from '../platform/http/time';
+import type { DB } from '../database/schema';
+import { nullableEpochMillis } from '../common/utils/time';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
 

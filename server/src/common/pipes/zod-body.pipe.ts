@@ -1,8 +1,8 @@
 import type { PipeTransform } from '@nestjs/common';
 import { z } from 'zod';
 
-import { invalidJson, notSingleObject } from './api-error';
-import { TrailingData } from './json-body';
+import { invalidJson, notSingleObject } from '../exceptions/api-error';
+import { TrailingData } from '../utils/json-body';
 
 /**
  * Validates a request body against a contracts schema:

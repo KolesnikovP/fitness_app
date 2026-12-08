@@ -2,7 +2,7 @@ import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger 
 import type { ErrorBody } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
-import { ApiError, invalidJson } from './api-error';
+import { ApiError, invalidJson } from '../exceptions/api-error';
 
 /**
  * Turns every error into the response the Go API gave for it: an ApiError

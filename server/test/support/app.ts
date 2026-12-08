@@ -5,14 +5,10 @@ import { Test } from '@nestjs/testing';
 import supertest from 'supertest';
 
 import { AppModule } from '../../src/app.module';
-import { Clock, FixedClock } from '../../src/platform/clock';
-import { CONFIG } from '../../src/platform/config.module';
-import type { Config } from '../../src/platform/config';
-import { configureApp } from '../../src/platform/http/configure';
-import { TEST_DATABASE_URL } from './database';
+import { Clock, FixedClock } from '../../src/common/clock';
+import { configureApp } from '../../src/common/configure-app';
 
-export const TEST_JWT_SECRET = 'test-secret-that-is-at-least-32-chars';
-export const TEST_TOKEN_TTL_MS = 60 * 60 * 1000;
+export { TEST_JWT_SECRET } from './env';
 
 export interface TestApp {
   /** Sends requests to the app: `app.http.get('/healthz')`. */
@@ -25,7 +21,7 @@ export interface TestApp {
 export interface StartAppOptions {
   /** Pins the server's Clock to this instant. Tokens still use the real time. */
   now?: Date;
-  /** Extra controllers, for tests of the platform itself. */
+  /** Extra controllers, for tests of src/common itself. */
   controllers?: Type[];
 }
 
@@ -35,19 +31,11 @@ export interface StartAppOptions {
  * files can run in parallel.
  */
 export async function startApp(options: StartAppOptions = {}): Promise<TestApp> {
-  const config: Config = {
-    databaseUrl: TEST_DATABASE_URL,
-    jwtSecret: TEST_JWT_SECRET,
-    port: 0,
-    tokenTtlMs: TEST_TOKEN_TTL_MS,
-  };
-
+  // The settings come from the environment test/support/env.ts sets.
   let builder = Test.createTestingModule({
     imports: [AppModule],
     controllers: options.controllers ?? [],
-  })
-    .overrideProvider(CONFIG)
-    .useValue(config);
+  });
   if (options.now) {
     builder = builder.overrideProvider(Clock).useValue(new FixedClock(options.now));
   }

@@ -1,3 +1,7 @@
+---
+status: partly superseded by ADR-0010 (the byte-compatible API, migrations and token TTL kept from Go)
+---
+
 # The backend is a NestJS app in TypeScript, replacing Go
 
 We are rewriting the backend from Go to NestJS so the client and server share one language, and request and response schemas live once, as zod schemas in a shared `packages/contracts` workspace. The rewrite changes the runtime only: the HTTP API stays byte-compatible, the Postgres schema stays as the existing migrations define it, and the domain model in `CONTEXT.md` and ADRs 0002–0008 is unchanged.

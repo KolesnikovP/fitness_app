@@ -44,7 +44,7 @@ test('turning a known instant into a Date is fine', async () => {
 });
 
 test('the Clock itself reads the real time', async () => {
-  const errors = await clockErrors('const d = new Date();', 'src/platform/clock.ts');
+  const errors = await clockErrors('const d = new Date();', 'src/common/clock.ts');
 
   expect(errors).toEqual([]);
 });
@@ -68,7 +68,7 @@ test("server code throws ApiError, never Nest's HttpExceptions", async () => {
 test("the error filter may import HttpException to recognise Nest's own", async () => {
   const errors = await importErrors(
     "import { HttpException } from '@nestjs/common';",
-    'src/platform/http/api-error.filter.ts',
+    'src/common/filters/api-error.filter.ts',
   );
 
   expect(errors).toEqual([]);
@@ -135,7 +135,7 @@ test('tests may query any table, to set up or check data', async () => {
 test('every table in the schema has an owner', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { OWNERS } = require('../eslint-rules/own-tables.js');
-  const schema = readFileSync(path.resolve(__dirname, '../src/platform/db/schema.ts'), 'utf8');
+  const schema = readFileSync(path.resolve(__dirname, '../src/database/schema.ts'), 'utf8');
   const db = /export interface DB \{([^}]*)\}/.exec(schema)?.[1] ?? '';
   const tables = [...db.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
 
@@ -144,7 +144,7 @@ test('every table in the schema has an owner', () => {
 });
 
 test('from and using count only on a query, not on Buffer.from or Array.from', async () => {
-  const errors = await tableErrors("Buffer.from('RIFF'); Array.from('abc');", 'src/platform/http/upload.ts');
+  const errors = await tableErrors("Buffer.from('RIFF'); Array.from('abc');", 'src/common/utils/upload.ts');
 
   expect(errors).toEqual([]);
 });
@@ -189,7 +189,7 @@ test.each([
 });
 
 test('time.ts itself extracts the epoch', async () => {
-  const errors = await epochErrors('const t = sql`extract(epoch from ${col})`;', 'src/platform/http/time.ts');
+  const errors = await epochErrors('const t = sql`extract(epoch from ${col})`;', 'src/common/utils/time.ts');
 
   expect(errors).toEqual([]);
 });

@@ -2,11 +2,11 @@ import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/
 import { type CreateExercise, createExerciseSchema, type Exercise, type ExerciseList } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
-import { AccountId } from '../auth/auth.guard';
-import { sendImmutable } from '../platform/http/send-immutable';
-import { readUploadedFile } from '../platform/http/upload';
-import { ZodBody } from '../platform/http/zod-body';
-import { queryValue } from '../platform/http/query';
+import { AccountId } from '../common/decorators/account-id.decorator';
+import { sendImmutable } from '../common/utils/send-immutable';
+import { readUploadedFile } from '../common/utils/upload';
+import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { queryValue } from '../common/utils/query';
 import { ExerciseService, type MediaKind } from './exercise.service';
 
 /** Ported from backend/internal/exercise/exercise.go and media.go. */

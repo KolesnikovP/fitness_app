@@ -1,6 +1,6 @@
 // goTime writes an instant as Go's time.Time marshalled one that pgx read.
 // The first expected string is Go's, from a Routine's updatedAt.
-import { goTime } from '../src/platform/http/time';
+import { goTime } from '../src/common/utils/time';
 
 // 2026-12-06T04:00:34.818565Z
 const MICROS = 1796529634818565n;

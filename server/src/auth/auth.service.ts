@@ -3,9 +3,9 @@ import type { Account, AuthResponse } from '@fitness/contracts';
 import bcrypt from 'bcryptjs';
 import { sql } from 'kysely';
 
-import { type Database, InjectDatabase } from '../platform/db/database';
-import { ApiError } from '../platform/http/api-error';
-import { trimSpace } from '../platform/http/text';
+import { type Database, InjectDatabase } from '../database/database.module';
+import { ApiError } from '../common/exceptions/api-error';
+import { trimSpace } from '../common/utils/text';
 import type { Accounts } from './accounts';
 import { isEmailAddress } from './email';
 import { PROFILE_CREATOR, type ProfileCreator } from './profile-creator';

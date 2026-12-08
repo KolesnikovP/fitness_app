@@ -2,7 +2,7 @@
 // arithmetic stats and records share.
 import type { MuscleGroup, MuscleGroupCount, Stats, WeightUnit } from '@fitness/contracts';
 
-import { compare } from '../platform/http/text';
+import { compare } from '../common/utils/text';
 
 /** The one fixed factor weights convert by (ADR 0007). */
 export const KG_PER_LB = 0.45359237;
