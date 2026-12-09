@@ -78,7 +78,7 @@ describe('envSchema', () => {
 
   test('defaults PORT, DATABASE_URL and TOKEN_TTL_SECONDS', () => {
     expect(envSchema.parse({ JWT_SECRET: secret })).toEqual({
-      DATABASE_URL: 'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
+      DATABASE_URL: 'postgres://fitness:fitness@localhost:5432/fitness?sslmode=disable',
       JWT_SECRET: secret,
       PORT: 8080,
       TOKEN_TTL_SECONDS: 2_592_000,
@@ -96,7 +96,7 @@ describe('envSchema', () => {
 
     expect([env.PORT, env.DATABASE_URL]).toEqual([
       8080,
-      'postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable',
+      'postgres://fitness:fitness@localhost:5432/fitness?sslmode=disable',
     ]);
   });
 });
