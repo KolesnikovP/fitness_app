@@ -69,11 +69,6 @@ module.exports = tseslint.config(
   {
     files: ['src/**/*.ts'],
     plugins: { fitness: { rules: { 'own-tables': ownTables.rule, 'epoch-in-time': epochInTime.rule } } },
-  },
-  {
-    files: ['src/**/*.ts'],
-    // A migration builds the whole schema, so it belongs to no one module.
-    ignores: ['src/database/migrations/**'],
     rules: { 'fitness/own-tables': 'error' },
   },
   {

@@ -4,7 +4,9 @@ import { type Kysely, sql } from 'kysely';
 import { canonicalExercises } from './canonical-exercises';
 
 // The whole schema. Each table is owned by one module (ADR 0001), named in
-// the comment above it.
+// the comment above it. A CHECK constraint with no name of its own is called
+// as Postgres names it (exercises_check, session_exercises_check1), so the
+// schema is the one the migrations squashed into this one built.
 
 const muscles = [
   'chest',
@@ -21,11 +23,16 @@ const muscles = [
   'full_body',
 ];
 const equipmentTypes = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'other'];
-const weightUnits = ['kg', 'lb'];
+const units = ['kg', 'lb'];
+
+/** The values as a list of SQL literals. */
+function literals(values: string[]) {
+  return sql.join(values.map((v) => sql.lit(v)));
+}
 
 /** `column IN (...values)`, for a CHECK constraint. */
 function oneOf(column: string, values: string[]) {
-  return sql`${sql.ref(column)} IN (${sql.join(values.map((v) => sql.lit(v)))})`;
+  return sql`${sql.ref(column)} IN (${literals(values)})`;
 }
 
 /** `column BETWEEN min AND max`, for a CHECK constraint. */
@@ -59,7 +66,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   await db.schema
     .createTable('profiles')
     .addColumn('account_id', 'uuid', (c) => c.primaryKey().references('accounts.id').onDelete('cascade'))
-    .addColumn('unit_preference', 'text', (c) => c.check(oneOf('unit_preference', weightUnits)))
+    .addColumn('unit_preference', 'text', (c) => c.check(oneOf('unit_preference', units)))
     .addColumn('created_at', 'timestamptz', (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn('updated_at', 'timestamptz', (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn('name', 'text', (c) => c.check(sql`char_length(name) BETWEEN 1 AND 50`))
@@ -95,7 +102,7 @@ export async function up(db: Kysely<any>): Promise<void> {
       c
         .notNull()
         .defaultTo(emptyArray)
-        .check(sql`secondary_muscles <@ ARRAY[${sql.join(muscles.map((m) => sql.lit(m)))}]::text[]`),
+        .check(sql`secondary_muscles <@ ARRAY[${literals(muscles)}]::text[]`),
     )
     .addColumn('instructions', sql`text[]`, (c) =>
       c
@@ -182,7 +189,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('target_sets', 'integer', (c) => c.notNull().check(between('target_sets', 1, 20)))
     .addColumn('target_reps', 'integer', (c) => c.notNull().check(between('target_reps', 1, 1000)))
     .addColumn('target_weight', 'numeric(7, 2)', (c) => c.notNull().check(sql`target_weight >= 0`))
-    .addColumn('target_weight_unit', 'text', (c) => c.notNull().check(oneOf('target_weight_unit', weightUnits)))
+    .addColumn('target_weight_unit', 'text', (c) => c.notNull().check(oneOf('target_weight_unit', units)))
     .addColumn('rest_seconds', 'integer', (c) => c.check(between('rest_seconds', 1, 3600)))
     .addColumn('note', 'text', (c) =>
       c
@@ -262,7 +269,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('target_sets', 'integer', (c) => c.check(between('target_sets', 1, 20)))
     .addColumn('target_reps', 'integer', (c) => c.check(between('target_reps', 1, 1000)))
     .addColumn('target_weight', 'numeric(7, 2)', (c) => c.check(sql`target_weight >= 0`))
-    .addColumn('target_weight_unit', 'text', (c) => c.check(oneOf('target_weight_unit', weightUnits)))
+    .addColumn('target_weight_unit', 'text', (c) => c.check(oneOf('target_weight_unit', units)))
     .addColumn('target_rest_seconds', 'integer', (c) => c.check(between('target_rest_seconds', 1, 3600)))
     .addColumn('target_note', 'text', (c) => c.check(sql`length(target_note) <= 500`))
     .addColumn('planned_exercise_id', 'uuid', (c) => c.references('exercises.id'))
@@ -298,7 +305,7 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('id', 'uuid', (c) => c.primaryKey().defaultTo(uuidv4))
     .addColumn('session_exercise_id', 'uuid', (c) => c.notNull().references('session_exercises.id').onDelete('cascade'))
     .addColumn('weight', 'numeric(7, 2)', (c) => c.notNull().check(sql`weight >= 0`))
-    .addColumn('weight_unit', 'text', (c) => c.notNull().check(oneOf('weight_unit', weightUnits)))
+    .addColumn('weight_unit', 'text', (c) => c.notNull().check(oneOf('weight_unit', units)))
     .addColumn('reps', 'integer', (c) => c.notNull().check(between('reps', 1, 1000)))
     .addColumn('note', 'text', (c) =>
       c
@@ -352,7 +359,9 @@ export async function up(db: Kysely<any>): Promise<void> {
     .addColumn('updated_at', 'timestamptz', (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
+  // The migration builds the whole schema, so it seeds the exercise module's table.
   await db
+    // eslint-disable-next-line fitness/own-tables
     .insertInto('exercises')
     .values(
       canonicalExercises.map((e) => ({
