@@ -1,14 +1,15 @@
-import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { ErrorBody } from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
 import { ApiError, invalidJson } from '../exceptions/api-error';
 
 /**
- * Turns every error into the response the Go API gave for it: an ApiError
- * into its status and error body, an unknown route into Go's plain-text 404,
- * a known path asked with another method into Go's plain-text 405, a body
- * over 1 MB into invalid_json, and anything else into a logged, generic 500.
+ * Sends every error in the API's one shape, `{"error": {"code", "message"}}`:
+ * an ApiError with its own code; a body the parser refused, such as one over
+ * 1 MB, as invalid_json; any other Nest HttpException under 500 with a code
+ * named after its status (`not_found`, `conflict`, ...), so an unknown route
+ * is a 404 not_found; and anything else as a logged, generic 500 internal.
  */
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
@@ -19,56 +20,36 @@ export class ApiErrorFilter implements ExceptionFilter {
     const req = http.getRequest<Request>();
     const res = http.getResponse<Response>();
 
-    if (exception instanceof ApiError) {
-      send(res, exception);
+    const error = asApiError(exception);
+    if (error) {
+      send(res, error);
       return;
     }
-    if (isBodyParserError(exception)) {
-      send(res, invalidJson());
-      return;
-    }
-    if (exception instanceof HttpException && exception.getStatus() === 404) {
-      // Only Nest's router throws its HttpExceptions: our code throws ApiError.
-      const allowed = allowedMethods(req);
-      // Go's http.Error, which its ServeMux answered both with, sends nosniff.
-      res.set('X-Content-Type-Options', 'nosniff').type('text/plain');
-      if (allowed.length > 0) {
-        res.status(405).set('Allow', allowed.join(', ')).send('Method Not Allowed\n');
-      } else {
-        res.status(404).send('404 page not found\n');
-      }
-      return;
-    }
-
     this.logger.error(`internal error ${req.method} ${req.path}`, errorStack(exception));
     send(res, new ApiError(500, 'internal', 'Something went wrong.'));
   }
 }
 
-/** The part of Express's router read here: each route's layer. */
-interface RouteLayer {
-  match(path: string): unknown;
-  route?: { _methods(): string[] };
+/** The error the client is told of, or null for one it must not see. */
+function asApiError(exception: unknown): ApiError | null {
+  if (exception instanceof ApiError) return exception;
+  if (isBodyParserError(exception)) return invalidJson();
+  if (exception instanceof HttpException && exception.getStatus() < 500) {
+    const status = exception.getStatus();
+    return new ApiError(status, statusCode(status), exception.message);
+  }
+  return null;
 }
 
-/**
- * The methods the routes at req's path take, sorted, as Go's ServeMux listed
- * them in Allow: HEAD wherever GET is. Empty when no route has the path.
- */
-function allowedMethods(req: Request): string[] {
-  const stack = (req.app as unknown as { router: { stack: RouteLayer[] } }).router.stack;
-  const methods = new Set<string>();
-  for (const layer of stack) {
-    if (layer.route && layer.match(req.path)) {
-      for (const method of layer.route._methods()) methods.add(method);
-    }
-  }
-  return [...methods].sort();
+/** A status's code: its name in snake case, 404 not_found; http_499 for one with no name. */
+function statusCode(status: number): string {
+  const name = (HttpStatus as Record<number, string | undefined>)[status];
+  return name ? name.toLowerCase() : `http_${status}`;
 }
 
 function send(res: Response, error: ApiError): void {
   const body: ErrorBody = { error: { code: error.code, message: error.message } };
-  res.status(error.status).json(body);
+  res.status(error.getStatus()).json(body);
 }
 
 /**

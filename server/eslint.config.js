@@ -30,20 +30,11 @@ module.exports = tseslint.config(
   },
   {
     files: ['src/**/*.ts'],
-    ignores: ['src/common/filters/api-error.filter.ts'],
     rules: {
-      // Every error the client sees is an ApiError, so it keeps the API's
-      // error shape. The filter alone imports HttpException, to recognise
-      // the ones Nest itself throws.
       'no-restricted-imports': [
         'error',
         {
           patterns: [
-            {
-              regex: '^@nestjs/common$',
-              importNamePattern: 'Exception$',
-              message: 'Throw ApiError (src/common/exceptions/api-error.ts), never a Nest HttpException.',
-            },
             {
               regex: '^@nestjs/common$',
               importNames: ['Query'],
