@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, ConflictException, Controller, Get, HttpCode, Logger, NotFoundException, Post } from '@nestjs/common';
 import { z } from 'zod';
 
 import { Public } from '../src/common/decorators/public.decorator';
@@ -15,6 +15,16 @@ class ErrorsTestController {
   @Get('api-error')
   apiError(): never {
     throw new ApiError(409, 'session_in_progress', 'Finish or discard the Session in progress first.');
+  }
+
+  @Get('conflict')
+  conflict(): never {
+    throw new ConflictException('That name is taken.');
+  }
+
+  @Get('not-found')
+  notFound(): never {
+    throw new NotFoundException();
   }
 
   @Get('crash')
@@ -45,33 +55,41 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-test('an unknown route is a plain-text 404, as Go served it', async () => {
+const notFound = expect.objectContaining({ error: expect.objectContaining({ code: 'not_found' }) });
+
+test('an unknown route is a JSON 404 not_found', async () => {
   const res = await app.http.get('/no-such-route');
 
   expect(res.status).toBe(404);
-  expect(res.headers['content-type']).toMatch(/^text\/plain/);
-  expect(res.text).toBe('404 page not found\n');
-  expect(res.headers['x-content-type-options']).toBe('nosniff');
+  expect(res.headers['content-type']).toMatch(/^application\/json/);
+  expect(res.body).toEqual(notFound);
+  expect(typeof res.body.error.message).toBe('string');
 });
 
-// Each answer is what the Go API's ServeMux gave, found by running it.
-describe('a known path with another method is a plain-text 405, as Go served it', () => {
+describe('a known path asked with another method is a JSON 404 not_found', () => {
   test.each([
-    ['PUT', '/healthz', 'GET, HEAD'],
-    ['POST', '/routines/00000000-0000-0000-0000-000000000000', 'DELETE, GET, HEAD, PUT'],
-    ['PATCH', '/routines', 'GET, HEAD, POST'],
-    ['OPTIONS', '/routines', 'GET, HEAD, POST'],
-    ['PUT', '/exercises/x/image', 'GET, HEAD'],
-  ])('%s %s allows %s', async (method, path, allow) => {
-    // No token: Go answered before checking one.
+    ['PUT', '/healthz'],
+    ['POST', '/routines/00000000-0000-0000-0000-000000000000'],
+    ['PATCH', '/routines'],
+    ['PUT', '/exercises/x/image'],
+  ])('%s %s', async (method, path) => {
+    // No token: no route matched, so no guard ran.
     const res = await app.http[method.toLowerCase() as 'put'](path);
 
-    expect(res.status).toBe(405);
-    expect(res.headers['allow']).toBe(allow);
-    expect(res.headers['content-type']).toMatch(/^text\/plain/);
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.text).toBe('Method Not Allowed\n');
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.body).toEqual(notFound);
   });
+});
+
+test('a Nest exception becomes its status, a code named after it, and its message', async () => {
+  const conflict = await app.http.get('/test-errors/conflict');
+  const missing = await app.http.get('/test-errors/not-found');
+
+  expect(conflict.status).toBe(409);
+  expect(conflict.body).toEqual({ error: { code: 'conflict', message: 'That name is taken.' } });
+  expect(missing.status).toBe(404);
+  expect(missing.body).toEqual({ error: { code: 'not_found', message: 'Not Found' } });
 });
 
 test('an ApiError becomes its status and the error body', async () => {
@@ -87,11 +105,20 @@ test('an ApiError becomes its status and the error body', async () => {
   });
 });
 
-test('any other error is a generic 500 that leaks nothing', async () => {
-  const res = await app.http.get('/test-errors/crash');
+test('any other error is logged and answered with a generic 500 that leaks nothing', async () => {
+  const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  try {
+    const res = await app.http.get('/test-errors/crash');
 
-  expect(res.status).toBe(500);
-  expect(res.body).toEqual({ error: { code: 'internal', message: 'Something went wrong.' } });
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: { code: 'internal', message: 'Something went wrong.' } });
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('GET /test-errors/crash'),
+      expect.stringContaining('database exploded'),
+    );
+  } finally {
+    logged.mockRestore();
+  }
 });
 
 test('a body matching the schema reaches the handler', async () => {

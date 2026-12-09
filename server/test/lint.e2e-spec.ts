@@ -55,20 +55,10 @@ test('tests may read the real time', async () => {
   expect(errors).toEqual([]);
 });
 
-test("server code throws ApiError, never Nest's HttpExceptions", async () => {
+test("server code may throw Nest's HttpExceptions", async () => {
   const errors = await importErrors(
     "import { Controller, NotFoundException } from '@nestjs/common';",
     'src/workout/workout.controller.ts',
-  );
-
-  expect(errors).toHaveLength(1);
-  expect(errors[0]).toMatch(/ApiError/);
-});
-
-test("the error filter may import HttpException to recognise Nest's own", async () => {
-  const errors = await importErrors(
-    "import { HttpException } from '@nestjs/common';",
-    'src/common/filters/api-error.filter.ts',
   );
 
   expect(errors).toEqual([]);

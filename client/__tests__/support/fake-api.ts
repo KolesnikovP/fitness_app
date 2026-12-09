@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 
 import type { AuthResponse } from '@/entities/auth';
+import { apiUrl } from '@/shared/api';
 import type { EquipmentType, Exercise, MuscleGroup } from '@/entities/exercise';
 import type { Post, PostSummary } from '@/entities/post';
 import type { Routine, RoutineSummary } from '@/entities/routine';
@@ -1533,6 +1534,12 @@ const handlers = [
     posts.set(session.id, { ...fakeApi.post(session.id), photoUrl: null });
     return HttpResponse.json(postJson(session));
   }),
+
+  // Last: a request no route above takes, an unknown path or a known one
+  // asked with another method, is a JSON 404 not_found, as the server answers.
+  http.all(apiUrl('/*'), ({ request }) =>
+    error(404, 'not_found', `Cannot ${request.method} ${new URL(request.url).pathname}`),
+  ),
 ];
 
 export const server = setupServer(...handlers);
