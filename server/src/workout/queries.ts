@@ -405,7 +405,7 @@ export function listFinishedSessionsBetween(db: Queries, accountId: string, from
     sql<Date>`'epoch'::timestamptz + ${micros.toString()}::bigint * interval '1 microsecond'`;
   return db
     .selectFrom('workout_sessions')
-    .select(['id', 'started_at', 'finished_at'])
+    .select('id')
     .where('account_id', '=', accountId)
     .where('finished_at', '>=', at(fromMicros))
     .where('finished_at', '<', at(toMicros))

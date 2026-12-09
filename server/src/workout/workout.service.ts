@@ -295,17 +295,16 @@ export class WorkoutService implements Sessions {
       rows.flatMap((row) => (row.routine_id === null ? [] : [row.routine_id])),
     );
     return rows.map((row) => {
-      const finishedAt = row.finished_at;
       return {
         id: row.id,
         name: row.name,
         routineName: routineName(routineNames, row.routine_id),
         startedAt: row.started_at.toISOString(),
-        finishedAt: finishedAt.toISOString(),
+        finishedAt: row.finished_at.toISOString(),
         exerciseNames: namesBySession.get(row.id) ?? [],
         stats: statsOf(
           row.started_at,
-          finishedAt,
+          row.finished_at,
           exerciseIdsBySession.get(row.id)?.length ?? 0,
           setsBySession.get(row.id) ?? [],
           unit,
