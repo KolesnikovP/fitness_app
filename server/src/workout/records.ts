@@ -16,7 +16,6 @@
 // set so far, so the User hears of one as soon as they log it.
 import type { Best, Bests, BestSet, RecordTier, WeightUnit } from '@fitness/contracts';
 
-import { goTime } from '../common/utils/time';
 import { compare } from '../common/utils/text';
 import { estimated1RM, inUnit, kgOf } from './stats';
 
@@ -46,12 +45,12 @@ const BEATS_BY = 1e-6;
 /**
  * A working Set of a Session, as records are worked out from: those of
  * finished Sessions in the order they were done, then any of the Session in
- * progress, a Session's together. finishedAt is in microseconds since the
- * epoch, and "" for the Session in progress.
+ * progress, a Session's together. finishedAt is null for the Session in
+ * progress.
  */
 export interface RecordSet {
   sessionId: string;
-  finishedAt: string;
+  finishedAt: Date | null;
   id: string;
   exerciseId: string;
   weight: number;
@@ -144,12 +143,18 @@ export function bySession(sets: RecordSet[]): RecordSet[][] {
   return out;
 }
 
+/** When s's Session finished, as the API sends it: for Bests and progress, which come only from finished Sessions. */
+export function finishedAtOf(s: RecordSet): string {
+  if (s.finishedAt === null) throw new Error(`Set ${s.id} is of a Session in progress`);
+  return s.finishedAt.toISOString();
+}
+
 /** s as a BestSet, its Estimated 1RM in unit. */
 export function bestSetOf(s: RecordSet, unit: WeightUnit): BestSet {
   return {
     sessionId: s.sessionId,
     setId: s.id,
-    achievedAt: goTime(s.finishedAt),
+    achievedAt: finishedAtOf(s),
     weight: s.weight,
     weightUnit: s.weightUnit,
     reps: s.reps,
@@ -219,7 +224,7 @@ export function bestsOf(sets: RecordSet[], unit: WeightUnit): Bests {
           value: inUnit(top.value, unit),
           unit,
           sessionId: top.set.sessionId,
-          achievedAt: goTime(top.set.finishedAt),
+          achievedAt: finishedAtOf(top.set),
         }
       : null;
   const ofSet = (top: Top | undefined): Best | null => {
@@ -236,7 +241,7 @@ export function bestsOf(sets: RecordSet[], unit: WeightUnit): Bests {
     setVolume: ofSet(setVolume),
     exerciseVolume: ofSession(exerciseVolume),
     mostReps: mostReps
-      ? { value: mostReps.value, sessionId: mostReps.set.sessionId, achievedAt: goTime(mostReps.set.finishedAt) }
+      ? { value: mostReps.value, sessionId: mostReps.set.sessionId, achievedAt: finishedAtOf(mostReps.set) }
       : null,
   };
 }

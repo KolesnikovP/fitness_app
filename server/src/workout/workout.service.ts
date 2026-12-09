@@ -30,7 +30,6 @@ import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, compare, trimSpace } from '../common/utils/text';
-import { goTime } from '../common/utils/time';
 import { parseUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
 import { PROFILES, type Profiles } from '../user/profiles';
@@ -38,7 +37,15 @@ import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
 import { personalRecords } from './personal-records';
 import * as q from './queries';
 import type { Sessions } from './sessions';
-import { bestEstimated1RM, bestsOf, bySession, type RecordSet, recordsBySession, repRecordsOf } from './records';
+import {
+  bestEstimated1RM,
+  bestsOf,
+  bySession,
+  finishedAtOf,
+  type RecordSet,
+  recordsBySession,
+  repRecordsOf,
+} from './records';
 import { estimated1RM, inUnit, kgOf, type WorkingSet, setsPerMuscleGroup, statsOf, volumeOf } from './stats';
 
 // Limits matching the session_sets CHECK constraints.
@@ -218,7 +225,7 @@ export class WorkoutService implements Sessions {
         const sessionId = await q.startSession(trx, {
           accountId: callerId,
           routineId: routine?.id ?? null,
-          givenName: givenName(routine?.name ?? '', startedAt, sessionTimeZone(body.timeZone)),
+          givenName: givenName(routine?.name ?? '', startedAt.getTime(), sessionTimeZone(body.timeZone)),
         });
         // Slots sharing a Superset group start in one new Superset.
         const supersets = new Map<number, string>();
@@ -288,14 +295,13 @@ export class WorkoutService implements Sessions {
       rows.flatMap((row) => (row.routine_id === null ? [] : [row.routine_id])),
     );
     return rows.map((row) => {
-      // Only finished Sessions are listed.
-      const finishedAt = row.finished_at!;
+      const finishedAt = row.finished_at;
       return {
         id: row.id,
         name: row.name,
         routineName: routineName(routineNames, row.routine_id),
-        startedAt: goTime(row.started_at),
-        finishedAt: goTime(finishedAt),
+        startedAt: row.started_at.toISOString(),
+        finishedAt: finishedAt.toISOString(),
         exerciseNames: namesBySession.get(row.id) ?? [],
         stats: statsOf(
           row.started_at,
@@ -556,7 +562,7 @@ export class WorkoutService implements Sessions {
         }
         return {
           sessionId: session[0].sessionId,
-          finishedAt: goTime(session[0].finishedAt),
+          finishedAt: finishedAtOf(session[0]),
           estimated1RM: inUnit(topEstimated1RM, unit),
           heaviestWeight: inUnit(heaviestKg, unit),
           setVolume: inUnit(topSetVolumeKg, unit),
@@ -724,7 +730,7 @@ export class WorkoutService implements Sessions {
             .filter((s) => s.set_type !== 'warmup')
             .map((s) => ({
               sessionId: row.id,
-              finishedAt: '',
+              finishedAt: null,
               id: s.id,
               exerciseId: s.exercise_id,
               weight: s.weight,
@@ -753,8 +759,8 @@ export class WorkoutService implements Sessions {
       name: row.name,
       routineId: row.routine_id,
       routineName: routineName(routineNames, row.routine_id),
-      startedAt: goTime(row.started_at),
-      finishedAt: row.finished_at === null ? null : goTime(row.finished_at),
+      startedAt: row.started_at.toISOString(),
+      finishedAt: row.finished_at?.toISOString() ?? null,
       exercises,
       stats,
       personalRecords: records.get(row.id) ?? [],
@@ -795,12 +801,7 @@ function routineName(names: Map<string, string>, routineId: string | null): stri
  * once: those of its Sets, warm-ups too, and its own for an exercise with
  * none; its warm-ups count toward nothing else.
  */
-function sessionStats(
-  startedAtMicros: string,
-  finishedAtMicros: string,
-  exercises: SessionExercise[],
-  unit: WeightUnit,
-): Stats {
+function sessionStats(startedAt: Date, finishedAt: Date, exercises: SessionExercise[], unit: WeightUnit): Stats {
   const sets: WorkingSet[] = [];
   const exerciseIds = new Set<string>();
   for (const e of exercises) {
@@ -810,5 +811,5 @@ function sessionStats(
       if (s.type !== 'warmup') sets.push(s);
     }
   }
-  return statsOf(startedAtMicros, finishedAtMicros, exerciseIds.size, sets, unit);
+  return statsOf(startedAt, finishedAt, exerciseIds.size, sets, unit);
 }

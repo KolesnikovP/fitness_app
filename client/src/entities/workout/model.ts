@@ -371,7 +371,8 @@ export function formatPersonalRecord(record: PersonalRecord): string {
 /**
  * One logged workout. name is its Session name. routineId is the Routine it
  * was started from, null for a Freeform session (or once that Routine is
- * deleted), and routineName that Routine's name as it is now. finishedAt and
+ * deleted), and routineName that Routine's name as it is now. startedAt and
+ * finishedAt are ISO 8601 UTC, as every time the API sends; finishedAt and
  * stats are null while it's in progress. personalRecords are the records its
  * Sets set (so far, while in progress), in the order logged.
  */
