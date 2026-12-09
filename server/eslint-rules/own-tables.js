@@ -5,7 +5,7 @@
 // write table names as literals in Kysely calls. A name defined by a with()
 // earlier in the same query chain is a common table expression, not a table.
 
-/** Each table's owner, as the Go migrations' comments name it. */
+/** Each table's owner, as the baseline migration's comments name it. */
 const OWNERS = {
   accounts: 'auth',
   profiles: 'user',

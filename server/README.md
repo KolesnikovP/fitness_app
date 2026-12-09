@@ -10,12 +10,13 @@ From the repo root, `npm install` once. Then, in `server/`:
 
 ```sh
 npm run db:up       # start Postgres in Docker
-npm run db:create   # create and migrate fitness_nest (an older Docker volume lacks it)
+npm run db:create   # create and migrate fitness
+npm run db:reset    # delete the Docker volume and recreate both databases
 npm run start:dev   # start the API on :8080, restarting on every change
 npm start           # start the API once, without watching
 npm run start:prod  # run the built API (npm run build first); needs JWT_SECRET
 npm test            # unit specs, *.spec.ts beside their source
-npm run test:e2e    # e2e tests, test/*.e2e-spec.ts, against fitness_nest_test
+npm run test:e2e    # e2e tests, test/*.e2e-spec.ts, against fitness_test
 npm run typecheck
 npm run lint
 ```
@@ -24,13 +25,13 @@ npm run lint
 
 The server checks these against `src/config/env.ts` when it starts, and refuses to start if one is wrong.
 
-| Variable            | Default                                                                       | Notes                                    |
-| ------------------- | ----------------------------------------------------------------------------- | ---------------------------------------- |
-| `JWT_SECRET`        | none (`npm run start:dev` sets a dev value)                                   | Required, at least 32 characters         |
-| `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable`      |                                          |
-| `PORT`              | `8080`                                                                        |                                          |
-| `TOKEN_TTL_SECONDS` | `2592000` (30 days)                                                           | How long a login token lasts, in seconds |
-| `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_nest_test?sslmode=disable` | Tests only                               |
+| Variable            | Default                                                                  | Notes                                    |
+| ------------------- | ------------------------------------------------------------------------ | ---------------------------------------- |
+| `JWT_SECRET`        | none (`npm run start:dev` sets a dev value)                              | Required, at least 32 characters         |
+| `DATABASE_URL`      | `postgres://fitness:fitness@localhost:5432/fitness?sslmode=disable`      |                                          |
+| `PORT`              | `8080`                                                                   |                                          |
+| `TOKEN_TTL_SECONDS` | `2592000` (30 days)                                                      | How long a login token lasts, in seconds |
+| `TEST_DATABASE_URL` | `postgres://fitness:fitness@localhost:5432/fitness_test?sslmode=disable` | Tests only                               |
 
 ## Layout
 
@@ -87,6 +88,8 @@ Accepted, as Go's answer was a database error:
 1. Add a migration, `src/database/migrations/000NN_name.ts`, and list it in `migrations/index.ts`. Migrations apply on startup.
 2. Run `npm run db:create` (or start the server) to apply it, then `npm run db:codegen` to regenerate `schema.ts`, and commit both.
 
+`00001_baseline` builds the whole schema as it stood when the earlier migrations were squashed into it (#138). A database those earlier migrations built, such as an old `fitness_nest`, `fitness` or `fitness_test`, can't be upgraded: Kysely refuses to migrate it, or the baseline fails on tables that already exist. Recreate the local databases once with `npm run db:reset`. It deletes the Docker volume, and every local database and its data with it, then starts Postgres, which creates `fitness` and `fitness_test`, and migrates `fitness`. The e2e tests migrate `fitness_test` themselves.
+
 ## Tests
 
-Tests run the full app against the real `fitness_nest_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first, and `test/support/env.ts` sets the environment the app reads (a token TTL of an hour, the test secret and database). `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.
+Tests run the full app against the real `fitness_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first, and `test/support/env.ts` sets the environment the app reads (a token TTL of an hour, the test secret and database). `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.

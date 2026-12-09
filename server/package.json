@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "db:up": "docker compose -f ../docker-compose.yml up -d --wait",
     "db:down": "docker compose -f ../docker-compose.yml down",
-    "db:codegen": "kysely-codegen --dialect postgres --url \"${DATABASE_URL:-postgres://fitness:fitness@localhost:5432/fitness_nest}\" --out-file src/database/schema.ts --exclude-pattern 'kysely_migration*'",
+    "db:reset": "docker compose -f ../docker-compose.yml down -v && npm run db:up && npm run db:create",
+    "db:codegen": "kysely-codegen --dialect postgres --url \"${DATABASE_URL:-postgres://fitness:fitness@localhost:5432/fitness}\" --out-file src/database/schema.ts --exclude-pattern 'kysely_migration*'",
     "db:create": "nest build && node dist/database/create-database-cli.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

@@ -12,7 +12,7 @@ const unsetIfEmpty = (value: unknown) => (value === '' ? undefined : value);
 export const envSchema = z.object({
   DATABASE_URL: z.preprocess(
     unsetIfEmpty,
-    z.string().default('postgres://fitness:fitness@localhost:5432/fitness_nest?sslmode=disable'),
+    z.string().default('postgres://fitness:fitness@localhost:5432/fitness?sslmode=disable'),
   ),
   JWT_SECRET: z.string({ error: 'must be set' }).min(32, 'must be at least 32 characters'),
   PORT: z.preprocess(unsetIfEmpty, z.coerce.number().int().min(1).max(65535).default(8080)),
