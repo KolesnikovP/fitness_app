@@ -12,7 +12,7 @@
 //   API_URL=http://localhost:8090 npm run sim-seed
 //
 // Logs the simulator out of whatever account it was in. Needs the API
-// (npm run dev in server/), and what scripts/sim-preflight.sh checks: a booted
+// (npm run start:dev in server/), and what scripts/sim-preflight.sh checks: a booted
 // simulator with Expo Go, and Metro (npm run dev).
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,7 @@ async function call(method, path, token, body) {
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => {
-    console.error(`sim-seed: no API at ${api}; start it with npm run dev in server/`);
+    console.error(`sim-seed: no API at ${api}; start it with npm run start:dev in server/`);
     process.exit(1);
   });
   const json = res.status === 204 ? null : await res.json();

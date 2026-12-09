@@ -50,7 +50,7 @@ test('the Clock itself reads the real time', async () => {
 });
 
 test('tests may read the real time', async () => {
-  const errors = await clockErrors('const d = new Date();', 'test/workout.test.ts');
+  const errors = await clockErrors('const d = new Date();', 'test/workout.e2e-spec.ts');
 
   expect(errors).toEqual([]);
 });
@@ -127,7 +127,7 @@ test('a common table expression covers only the query that defines it', async ()
 });
 
 test('tests may query any table, to set up or check data', async () => {
-  const errors = await tableErrors("db.updateTable('workout_sessions').set({});", 'test/user.test.ts');
+  const errors = await tableErrors("db.updateTable('workout_sessions').set({});", 'test/user.e2e-spec.ts');
 
   expect(errors).toEqual([]);
 });
@@ -162,7 +162,7 @@ test.each([['s.trim()'], ['s.trimStart()'], ['s.trimEnd()']])(
 );
 
 test('tests may trim as they like', async () => {
-  expect(await propertyErrors("const t = ' a '.trim();", 'test/workout.test.ts')).toEqual([]);
+  expect(await propertyErrors("const t = ' a '.trim();", 'test/workout.e2e-spec.ts')).toEqual([]);
 });
 
 test('server code reads a query parameter with queryValue, never @Query()', async () => {

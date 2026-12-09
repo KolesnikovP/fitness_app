@@ -77,7 +77,7 @@ module.exports = tseslint.config(
     rules: { 'fitness/epoch-in-time': 'error' },
   },
   {
-    files: ['*.js', 'eslint-rules/*.js'],
+    files: ['*.js', 'eslint-rules/*.js', 'test/*.js'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
 );
