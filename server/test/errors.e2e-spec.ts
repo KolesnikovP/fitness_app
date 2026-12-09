@@ -1,4 +1,14 @@
-import { Body, ConflictException, Controller, Get, HttpCode, Logger, NotFoundException, Post } from '@nestjs/common';
+import {
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  Logger,
+  NotFoundException,
+  Post,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { z } from 'zod';
 
 import { Public } from '../src/common/decorators/public.decorator';
@@ -25,6 +35,11 @@ class ErrorsTestController {
   @Get('not-found')
   notFound(): never {
     throw new NotFoundException();
+  }
+
+  @Get('unavailable')
+  unavailable(): never {
+    throw new ServiceUnavailableException('pool exhausted at db-1:5432');
   }
 
   @Get('crash')
@@ -115,6 +130,22 @@ test('any other error is logged and answered with a generic 500 that leaks nothi
     expect(logged).toHaveBeenCalledWith(
       expect.stringContaining('GET /test-errors/crash'),
       expect.stringContaining('database exploded'),
+    );
+  } finally {
+    logged.mockRestore();
+  }
+});
+
+test('a Nest exception of 500 or more is logged and answered with a generic 500, not its message', async () => {
+  const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+  try {
+    const res = await app.http.get('/test-errors/unavailable');
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: { code: 'internal', message: 'Something went wrong.' } });
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining('GET /test-errors/unavailable'),
+      expect.stringContaining('pool exhausted'),
     );
   } finally {
     logged.mockRestore();

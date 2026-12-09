@@ -66,7 +66,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 
 ## Behaviour kept from Go
 
-The API was ported from Go and answers as Go did, down to status codes, error bodies, `null`s and missing keys: the client was built against it. Beyond the known differences listed below, a parity check replaying every route against both found none (#123). Its code is gone from the tree, but running it still settles what Go did. `npm run go-api` builds it from the last commit that has it (a58adc6) and serves it on :8070 against a fresh `fitness_go` database; send it the same request with `curl`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
+The API was ported from Go and answers as Go did, down to status codes, error bodies, `null`s and missing keys: the client was built against it. Errors Go didn't send as JSON are the exception: an unknown route, or a known path asked with another method, is a JSON `404 not_found` (see [Writing a handler](#writing-a-handler)). Beyond the known differences listed below, a parity check replaying every route against both found none (#123). Its code is gone from the tree, but running it still settles what Go did. `npm run go-api` builds it from the last commit that has it (a58adc6) and serves it on :8070 against a fresh `fitness_go` database; send it the same request with `curl`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
 
 ### Known differences from Go
 
