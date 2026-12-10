@@ -111,7 +111,7 @@ export class FeedService {
 /** The Post of session, from its row: none until the User first sets a caption or a Progress photo (ADR 0008). */
 function postFrom<S extends { id: string }>(
   session: S,
-  row: { caption: string; photo_updated_at: string | null } | undefined,
+  row: { caption: string; photo_updated_at: Date | null } | undefined,
 ) {
   return {
     id: session.id,
@@ -122,12 +122,11 @@ function postFrom<S extends { id: string }>(
 }
 
 /**
- * The photo's URL carries its upload time, in milliseconds as Go's UnixMilli
- * gave it, so a replaced photo gets a new URL and clients don't show a
- * cached copy of the old one. updatedAtMillis is in milliseconds since the
- * epoch.
+ * The photo's URL carries its upload time, in milliseconds since the epoch,
+ * so a replaced photo gets a new URL and clients don't show a cached copy of
+ * the old one.
  */
-function photoUrl(id: string, updatedAtMillis: string | null): string | null {
-  if (updatedAtMillis === null) return null;
-  return `/posts/${id}/photo?v=${updatedAtMillis}`;
+function photoUrl(id: string, updatedAt: Date | null): string | null {
+  if (updatedAt === null) return null;
+  return `/posts/${id}/photo?v=${updatedAt.getTime()}`;
 }

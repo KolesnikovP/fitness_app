@@ -90,6 +90,7 @@ type FakeSession = {
   givenName: string | null;
   /** What the User renamed it to, null until they do. */
   name: string | null;
+  /** ISO 8601 UTC, as Date.toISOString() writes it and the API sends it. */
   startedAt: string;
   finishedAt: string | null;
   exercises: FakeSessionExercise[];

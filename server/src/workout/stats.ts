@@ -39,19 +39,18 @@ export function volumeOf(sets: WorkingSet[], unit: WeightUnit): number {
 
 /**
  * A finished Session's Stats, worked out from its working Sets each time
- * they're read, never stored (ADR 0007). Its start and finish are in
- * microseconds since the epoch; its duration is in whole seconds, rounded
- * toward zero, as Go's int64(Duration.Seconds()).
+ * they're read, never stored (ADR 0007). Its duration is in whole seconds,
+ * rounded toward zero.
  */
 export function statsOf(
-  startedAtMicros: string,
-  finishedAtMicros: string,
+  startedAt: Date,
+  finishedAt: Date,
   exerciseCount: number,
   sets: WorkingSet[],
   unit: WeightUnit,
 ): Stats {
   return {
-    durationSeconds: Number((BigInt(finishedAtMicros) - BigInt(startedAtMicros)) / 1_000_000n),
+    durationSeconds: Math.trunc((finishedAt.getTime() - startedAt.getTime()) / 1000),
     volume: volumeOf(sets, unit),
     volumeUnit: unit,
     exerciseCount,

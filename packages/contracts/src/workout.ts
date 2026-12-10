@@ -3,9 +3,6 @@ import { z } from 'zod';
 import { muscleGroupSchema } from './exercise.ts';
 import { weightUnitSchema } from './program.ts';
 
-/** RFC 3339, in the server's time zone, to the microsecond, as Go wrote it. */
-const goTime = z.string();
-
 /**
  * A whole number that fits Go's int (int64), as Go decoded one; anything
  * else was invalid_json.
@@ -147,9 +144,9 @@ export const sessionSchema = z.strictObject({
   routineId: z.uuid().nullable(),
   /** That Routine's name as it is now. */
   routineName: z.string().nullable(),
-  startedAt: goTime,
+  startedAt: z.iso.datetime(),
   /** Null while in progress. */
-  finishedAt: goTime.nullable(),
+  finishedAt: z.iso.datetime().nullable(),
   exercises: z.array(sessionExerciseSchema),
   /** Null while in progress. */
   stats: statsSchema.nullable(),
@@ -171,8 +168,8 @@ export const sessionSummarySchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
   routineName: z.string().nullable(),
-  startedAt: goTime,
-  finishedAt: goTime,
+  startedAt: z.iso.datetime(),
+  finishedAt: z.iso.datetime(),
   /** Each Exercise done once, in the order it was first added. */
   exerciseNames: z.array(z.string()),
   stats: statsSchema,
@@ -226,7 +223,7 @@ export const bestSchema = z.strictObject({
   value: z.number(),
   unit: weightUnitSchema.optional(),
   sessionId: z.uuid(),
-  achievedAt: goTime,
+  achievedAt: z.iso.datetime(),
   /** The Set behind a measure of one Set; left out for one of a Session. */
   set: setOfBestSchema.optional(),
 });
@@ -248,7 +245,7 @@ export type Bests = z.infer<typeof bestsSchema>;
 export const bestSetSchema = z.strictObject({
   sessionId: z.uuid(),
   setId: z.uuid(),
-  achievedAt: goTime,
+  achievedAt: z.iso.datetime(),
   weight: z.number(),
   weightUnit: weightUnitSchema,
   reps: z.number().int(),
@@ -288,7 +285,7 @@ export type ExerciseBestList = z.infer<typeof exerciseBestListSchema>;
 /** One finished Session's Sets of an Exercise. Weights are in the progress's unit. */
 export const progressPointSchema = z.strictObject({
   sessionId: z.uuid(),
-  finishedAt: goTime,
+  finishedAt: z.iso.datetime(),
   estimated1RM: z.number(),
   heaviestWeight: z.number(),
   setVolume: z.number(),

@@ -25,15 +25,11 @@ export function objects(body: unknown, key: string): Json[] {
 /** The "exercises" array of a Session response. */
 export const sessionExercises = (res: { body: unknown }) => objects(res.body, 'exercises');
 
-/** A time the API wrote, as epoch milliseconds; throws if it isn't RFC 3339. */
+/** A time the API wrote, as epoch milliseconds; throws if it isn't ISO 8601 UTC to the millisecond. */
 export function parseTime(value: unknown): number {
   const ms = typeof value === 'string' ? Date.parse(value) : NaN;
-  if (
-    typeof value !== 'string' ||
-    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/.test(value) ||
-    Number.isNaN(ms)
-  ) {
-    throw new Error(`not an RFC 3339 time: ${String(value)}`);
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) || Number.isNaN(ms)) {
+    throw new Error(`not an ISO 8601 UTC time: ${String(value)}`);
   }
   return ms;
 }

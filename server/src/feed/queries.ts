@@ -1,15 +1,10 @@
 // Ported from backend/internal/feed/queries.sql, a function a query. Each
-// takes the Database or a transaction; times are read as milliseconds since
-// the epoch, as Go's UnixMilli gave them for a photo's URL.
+// takes the Database or a transaction.
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../database/schema';
-import { nullableEpochMillis } from '../common/utils/time';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
-
-/** When a Post's Progress photo was last set, in milliseconds since the epoch, or null without one. */
-const photoUpdatedAt = nullableEpochMillis('ph.updated_at');
 
 /**
  * A Post's caption and when its Progress photo was last set, if it has one.
@@ -19,7 +14,7 @@ export function getPost(db: Queries, sessionId: string) {
   return db
     .selectFrom('posts as p')
     .leftJoin('post_photos as ph', 'ph.session_id', 'p.session_id')
-    .select(['p.caption', photoUpdatedAt.as('photo_updated_at')])
+    .select(['p.caption', 'ph.updated_at as photo_updated_at'])
     .where('p.session_id', '=', sessionId)
     .executeTakeFirst();
 }
@@ -80,7 +75,7 @@ export function listPostsOfAccount(db: Queries, accountId: string) {
   return db
     .selectFrom('posts as p')
     .leftJoin('post_photos as ph', 'ph.session_id', 'p.session_id')
-    .select(['p.session_id', 'p.caption', photoUpdatedAt.as('photo_updated_at')])
+    .select(['p.session_id', 'p.caption', 'ph.updated_at as photo_updated_at'])
     .where('p.account_id', '=', accountId)
     .execute();
 }

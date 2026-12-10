@@ -7,7 +7,6 @@ import { type Database, InjectDatabase } from '../database/database.module';
 import type { DB } from '../database/schema';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, trimSpace } from '../common/utils/text';
-import { epochMicros, goTime } from '../common/utils/time';
 import { parseUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, type Routines, type SlotInput } from './routines';
 
@@ -134,7 +133,7 @@ export class ProgramService implements Routines {
   /** The caller's Routines by name, each with the Exercises it plans, each once, in order. */
   async list(callerId: string): Promise<RoutineSummary[]> {
     const rows = await this.ownRoutines(this.db, callerId)
-      .select(['r.id', 'r.name', epochMicros('r.updated_at').as('updated_at')])
+      .select(['r.id', 'r.name', 'r.updated_at'])
       .orderBy(sql`lower(r.name)`)
       .orderBy('r.id')
       .execute();
@@ -154,7 +153,7 @@ export class ProgramService implements Routines {
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
-      updatedAt: goTime(row.updated_at),
+      updatedAt: row.updated_at.toISOString(),
       exerciseNames: namesByRoutine.get(row.id) ?? [],
     }));
   }
@@ -204,7 +203,7 @@ export class ProgramService implements Routines {
 
   async getRoutine(callerId: string, id: string): Promise<Routine | undefined> {
     const row = await this.ownRoutines(this.db, callerId)
-      .select(['r.id', 'r.name', epochMicros('r.updated_at').as('updated_at')])
+      .select(['r.id', 'r.name', 'r.updated_at'])
       .where('r.id', '=', id)
       .executeTakeFirst();
     if (!row) return undefined;
@@ -217,7 +216,7 @@ export class ProgramService implements Routines {
     return {
       id: row.id,
       name: row.name,
-      updatedAt: goTime(row.updated_at),
+      updatedAt: row.updated_at.toISOString(),
       slots: slots.map((slot) => ({
         id: slot.id,
         exerciseId: slot.exercise_id,

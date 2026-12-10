@@ -41,8 +41,7 @@ export type Slot = z.infer<typeof slotSchema>;
 export const routineSchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
-  /** RFC 3339, in the server's time zone, to the microsecond, as Go wrote it. */
-  updatedAt: z.string(),
+  updatedAt: z.iso.datetime(),
   slots: z.array(slotSchema),
 });
 
@@ -52,7 +51,7 @@ export type Routine = z.infer<typeof routineSchema>;
 export const routineSummarySchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
-  updatedAt: z.string(),
+  updatedAt: z.iso.datetime(),
   exerciseNames: z.array(z.string()),
 });
 

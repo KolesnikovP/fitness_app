@@ -1,11 +1,10 @@
 // Ported from backend/internal/workout/queries.sql, a function a query. Each
 // takes the Database or a transaction; weights and RPEs are read as float8,
-// as Go read them, and times as microseconds since the epoch, for goTime().
+// as Go read them, and times as Dates.
 import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../database/schema';
-import { epochMicros, epochMillis, nullableEpochMicros } from '../common/utils/time';
 import type { RecordSet } from './records';
 
 export type Queries = Kysely<DB> | Transaction<DB>;
@@ -13,10 +12,10 @@ export type Queries = Kysely<DB> | Transaction<DB>;
 const float8 = (column: string) => sql<number>`${sql.ref(column)}::float8`;
 const nullableFloat8 = (column: string) => sql<number | null>`${sql.ref(column)}::float8`;
 
-/** Postgres's now(): the time the transaction started, which a Session started in it starts at, in milliseconds, cut, not rounded, so a name never comes from a later part of the day. */
-export async function transactionTime(db: Queries): Promise<number> {
-  const { rows } = await sql<{ now: string }>`SELECT ${epochMillis(sql`now()`)} AS now`.execute(db);
-  return Number(rows[0].now);
+/** Postgres's now(): the time the transaction started, which a Session started in it starts at. The Date cuts its microseconds, not rounds them, so a name never comes from a later part of the day. */
+export async function transactionTime(db: Queries): Promise<Date> {
+  const { rows } = await sql<{ now: Date }>`SELECT now() AS now`.execute(db);
+  return rows[0].now;
 }
 
 /** Starts a Session called givenName, from a Routine unless routineId is null, at the transaction's time. */
@@ -36,8 +35,8 @@ const sessionColumns = [
   'id',
   'routine_id',
   sql<string>`coalesce(name, given_name)`.as('name'),
-  epochMicros('started_at').as('started_at'),
-  nullableEpochMicros('finished_at').as('finished_at'),
+  'started_at',
+  'finished_at',
 ] as const;
 
 export function getSession(db: Queries, id: string, accountId: string) {
@@ -260,6 +259,7 @@ export function listFinishedSessions(db: Queries, accountId: string) {
     .where('finished_at', 'is not', null)
     .orderBy('finished_at', 'desc')
     .orderBy('id')
+    .$narrowType<{ finished_at: Date }>()
     .execute();
 }
 
@@ -405,7 +405,7 @@ export function listFinishedSessionsBetween(db: Queries, accountId: string, from
     sql<Date>`'epoch'::timestamptz + ${micros.toString()}::bigint * interval '1 microsecond'`;
   return db
     .selectFrom('workout_sessions')
-    .select(['id', epochMicros('started_at').as('started_at'), epochMicros('finished_at').as('finished_at')])
+    .select('id')
     .where('account_id', '=', accountId)
     .where('finished_at', '>=', at(fromMicros))
     .where('finished_at', '<', at(toMicros))
@@ -445,7 +445,7 @@ export async function listFinishedSetsOfExercises(
     .innerJoin('workout_sessions as w', 'w.id', 'e.session_id')
     .select([
       'w.id as session_id',
-      epochMicros('w.finished_at').as('finished_at'),
+      'w.finished_at',
       's.id',
       's.exercise_id',
       float8('s.weight').as('weight'),
@@ -460,6 +460,7 @@ export async function listFinishedSetsOfExercises(
     .orderBy('w.id')
     .orderBy('s.created_at')
     .orderBy('s.id')
+    .$narrowType<{ finished_at: Date }>()
     .execute();
   return rows.map((row) => ({
     sessionId: row.session_id,
@@ -477,11 +478,12 @@ export async function listFinishedSetsOfExercises(
 export async function listFinishedTimes(db: Queries, accountId: string): Promise<number[]> {
   const rows = await db
     .selectFrom('workout_sessions')
-    .select(epochMillis('finished_at').as('finished_at'))
+    .select('finished_at')
     .where('account_id', '=', accountId)
     .where('finished_at', 'is not', null)
+    .$narrowType<{ finished_at: Date }>()
     .execute();
-  return rows.map((row) => Number(row.finished_at));
+  return rows.map((row) => row.finished_at.getTime());
 }
 
 /** Every exercise the account has logged a Set of in a finished Session. */
