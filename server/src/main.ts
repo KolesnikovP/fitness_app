@@ -10,7 +10,8 @@ import { configureApp } from './common/configure-app';
 import type { Env } from './config/env';
 
 async function main(): Promise<void> {
-  const app = await NestFactory.create(AppModule);
+  // configureApp adds the one body parser: JSON only.
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app);
   app.enableShutdownHooks();
   const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });

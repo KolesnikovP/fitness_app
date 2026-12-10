@@ -388,7 +388,7 @@ function error(status: number, code: string, message: string) {
 async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body: T } | { response: Response }> {
   const text = await request.text();
   let value: unknown;
-  if (text && request.headers.get('Content-Type')?.startsWith('application/json')) {
+  if (text && /^\s*application\/json\s*(;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
     try {
       value = JSON.parse(text);
     } catch {

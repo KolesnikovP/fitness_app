@@ -2,23 +2,25 @@ import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { IncomingMessage } from 'node:http';
 
-import { trimSpace } from './utils/text';
-
 /** The most a JSON request body may be. */
 const MAX_JSON_BODY = '1mb';
+
+/** A Content-Type of application/json, in any case, with or without parameters. */
+const JSON_TYPE = /^\s*application\/json\s*(;|$)/i;
 
 /**
  * Whether the JSON parser reads req's body: one sent as JSON, of length other
  * than 0. The parser would read an empty body as {}; left unread, it's no body.
  */
 function hasJsonBody(req: IncomingMessage): boolean {
-  const mediaType = req.headers['content-type'] && trimSpace(req.headers['content-type'].split(';')[0]).toLowerCase();
-  return mediaType === 'application/json' && req.headers['content-length'] !== '0';
+  return JSON_TYPE.test(req.headers['content-type'] ?? '') && req.headers['content-length'] !== '0';
 }
 
 /**
  * Settings the API and the tests' app share, so tests run the same server
- * the API does. Call it before app.init() or app.listen().
+ * the API does. Create the app with { bodyParser: false }, so the JSON parser
+ * here is its only one: a form or any other body is no body. Call it before
+ * app.init() or app.listen().
  */
 export function configureApp(app: INestApplication): void {
   const expressApp = app as NestExpressApplication;
