@@ -329,7 +329,7 @@ describe('SlotSubstitutes', () => {
   });
 });
 
-// Not in Go's tests: how bodies and paths read.
+// How a routine's body and path are read.
 describe('RoutineBodies', () => {
   test.each([
     ['a fractional number', { targetSets: 3.5 }],

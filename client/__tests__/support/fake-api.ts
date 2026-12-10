@@ -11,6 +11,7 @@ import {
   startSessionSchema,
   updateMeSchema,
   updatePostSchema,
+  validationMessage,
 } from '@fitness/contracts';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -378,10 +379,11 @@ function error(status: number, code: string, message: string) {
 }
 
 /**
- * request's JSON body validated against its contracts schema, or the 400 the
- * real API sends instead: invalid_json for a body sent as JSON that isn't a
- * JSON object or array, validation_failed for one the schema refuses. A body
- * not sent as JSON reads as none, which only an optional schema takes.
+ * request's JSON body, validated against its contracts schema, or the 400 the
+ * real API sends instead: invalid_json for malformed JSON, validation_failed
+ * for a body the schema refuses. A body not sent as JSON, or an empty one,
+ * reads as none, which only an optional schema takes. T is the part of the
+ * schema's type the handler reads, without the nulls it doesn't model.
  */
 async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body: T } | { response: Response }> {
   const text = await request.text();
@@ -390,19 +392,11 @@ async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body:
     try {
       value = JSON.parse(text);
     } catch {
-      value = undefined;
-    }
-    if (typeof value !== 'object' || value === null) {
       return { response: error(400, 'invalid_json', 'Request body must be valid JSON.') };
     }
   }
   const result = schema.safeParse(value);
-  if (!result.success) {
-    const message = result.error.issues
-      .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
-      .join('; ');
-    return { response: error(400, 'validation_failed', message) };
-  }
+  if (!result.success) return { response: error(400, 'validation_failed', validationMessage(result.error)) };
   return { body: result.data as T };
 }
 

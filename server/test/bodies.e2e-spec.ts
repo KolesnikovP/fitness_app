@@ -25,11 +25,26 @@ describe('a request without a body, to a route that needs one, is validation_fai
   });
 });
 
-test('a JSON null body is invalid_json', async () => {
-  const res = await app.http.post('/auth/login').set('Content-Type', 'application/json').send('null');
+test('an empty body sent as JSON is no body, so validation_failed', async () => {
+  const { token } = await signUp(app);
 
-  expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
+  const res = await app.http
+    .patch('/users/me')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Content-Type', 'application/json')
+    .send('');
+
+  expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
 });
+
+test.each([['null'], ['"just a string"'], ['5']])(
+  'a well-formed JSON body that is %s, not an object, is validation_failed',
+  async (body) => {
+    const res = await app.http.post('/auth/login').set('Content-Type', 'application/json').send(body);
+
+    expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
+  },
+);
 
 test('a multipart Content-Type is recognised whatever its case', async () => {
   const { token } = await signUp(app);

@@ -1,4 +1,5 @@
 import type { PipeTransform } from '@nestjs/common';
+import { validationMessage } from '@fitness/contracts';
 import type { z } from 'zod';
 
 import { validationFailed } from '../exceptions/api-error';
@@ -16,14 +17,7 @@ export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform<unk
 
   transform(value: unknown): z.output<T> {
     const result = this.schema.safeParse(value);
-    if (!result.success) throw validationFailed(describeIssues(result.error.issues));
+    if (!result.success) throw validationFailed(validationMessage(result.error));
     return result.data;
   }
-}
-
-/** One line per issue, each led by the path of the field it's about: `name: Invalid input`. */
-function describeIssues(issues: z.core.$ZodIssue[]): string {
-  return issues
-    .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
-    .join('; ');
 }

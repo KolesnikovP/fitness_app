@@ -201,7 +201,7 @@ test('a route whose schema makes the body optional takes a request without one',
   expect(res.body).toEqual({});
 });
 
-test('a body up to 1 MB is read', async () => {
+test("a body under 1 MB, over the parser's default 100 kB, is read", async () => {
   const name = 'x'.repeat(512 * 1024);
 
   const res = await app.http.post('/test-errors/echo').send({ name });
