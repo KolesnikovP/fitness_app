@@ -49,12 +49,6 @@ describe('SignUp', () => {
 
     expect([res.status, errorCode(res)]).toEqual([400, code]);
   });
-
-  test('rejects a body that is not JSON', async () => {
-    const res = await app.http.post('/auth/signup').send(JSON.stringify('just a string'));
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
-  });
 });
 
 describe('LogIn', () => {

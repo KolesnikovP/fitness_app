@@ -1,6 +1,4 @@
-// Not ported from Go: how the routes of #118 read a missing, null or
-// multipart body. Each expected answer is what the Go API gave, found by
-// running it.
+// How the routes read a missing, empty, non-object, form or multipart body.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { png } from './support/png';
@@ -11,11 +9,11 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-describe('a request without a body is invalid_json', () => {
+describe('a request without a body, to a route that needs one, is validation_failed', () => {
   test.each([['/auth/signup'], ['/auth/login']])('POST %s', async (path) => {
     const res = await app.http.post(path);
 
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
+    expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
   });
 
   test('PATCH /users/me', async () => {
@@ -23,39 +21,48 @@ describe('a request without a body is invalid_json', () => {
 
     const res = await app.http.patch('/users/me').set('Authorization', `Bearer ${token}`);
 
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
+    expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
   });
 });
 
-describe('a null body reads as an empty one, as Go decoded it', () => {
-  const sendNull = (req: ReturnType<TestApp['http']['post']>) =>
-    req.set('Content-Type', 'application/json').send('null');
+test('an empty body sent as JSON is no body, so validation_failed', async () => {
+  const { token } = await signUp(app);
 
-  test('POST /auth/signup', async () => {
-    const res = await sendNull(app.http.post('/auth/signup'));
+  const res = await app.http
+    .patch('/users/me')
+    .set('Authorization', `Bearer ${token}`)
+    .set('Content-Type', 'application/json')
+    .send('');
 
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_email']);
-  });
-
-  test('POST /auth/login', async () => {
-    const res = await sendNull(app.http.post('/auth/login'));
-
-    expect([res.status, errorCode(res)]).toEqual([401, 'invalid_credentials']);
-  });
-
-  test('PATCH /users/me', async () => {
-    const { token } = await signUp(app);
-
-    const res = await sendNull(app.http.patch('/users/me').set('Authorization', `Bearer ${token}`));
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'nothing_to_update']);
-  });
+  expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
 });
 
-test('a body that is a JSON value other than an object or null is invalid_json', async () => {
-  const res = await app.http.post('/auth/login').set('Content-Type', 'application/json').send('[1]');
+test.each([['null'], ['"just a string"'], ['5']])(
+  'a well-formed JSON body that is %s, not an object, is validation_failed',
+  async (body) => {
+    const res = await app.http.post('/auth/login').set('Content-Type', 'application/json').send(body);
 
-  expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
+    expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
+  },
+);
+
+test('a form body is no body, so validation_failed', async () => {
+  const { email, password } = await signUp(app);
+
+  const res = await app.http.post('/auth/login').type('form').send({ email, password });
+
+  expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
+});
+
+test('a JSON Content-Type is recognised whatever its case', async () => {
+  const { email, password } = await signUp(app);
+
+  const res = await app.http
+    .post('/auth/login')
+    .set('Content-Type', 'Application/JSON; charset=utf-8')
+    .send(JSON.stringify({ email, password }));
+
+  expect(res.status).toBe(200);
 });
 
 test('a multipart Content-Type is recognised whatever its case', async () => {

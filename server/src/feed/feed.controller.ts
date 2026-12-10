@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { sendImmutable } from '../common/utils/send-immutable';
 import { imageType, readUploadedFile } from '../common/utils/upload';
-import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { FeedService } from './feed.service';
 
 /**
@@ -30,7 +30,7 @@ export class FeedController {
   update(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(updatePostSchema)) body: UpdatePost,
+    @Body(new ZodValidationPipe(updatePostSchema)) body: UpdatePost,
   ): Promise<Post> {
     return this.feed.update(callerId, id, body);
   }

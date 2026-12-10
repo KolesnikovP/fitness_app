@@ -329,14 +329,14 @@ describe('SlotSubstitutes', () => {
   });
 });
 
-// Not in Go's tests: how bodies and paths read, as Go read them.
+// How a routine's body and path are read.
 describe('RoutineBodies', () => {
   test.each([
     ['a fractional number', { targetSets: 3.5 }],
     ['a number too big for an int32', { targetReps: 2 ** 31 }],
     ['an unknown field', { sets: 3 }],
     ['a wrong type', { note: 5 }],
-  ])('refuses %s in a slot as invalid_json', async (_, change) => {
+  ])('refuses %s in a slot as validation_failed', async (_, change) => {
     const { token } = await signUp(app);
 
     const res = await send('post', token, '/routines', {
@@ -344,7 +344,7 @@ describe('RoutineBodies', () => {
       slots: [{ ...(await slot(token, 'Deadlift')), ...change }],
     });
 
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
+    expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
   });
 
   test('rounds a target weight to the hundredth as Go did, through float8', async () => {

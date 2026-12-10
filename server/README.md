@@ -46,8 +46,8 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 - `src/database`: `database.module.ts`, the `DatabaseModule` and the Kysely `Database` (inject with `@InjectDatabase()`); `database.ts` to connect and migrate; `migrations/`; and `schema.ts`, the table types generated from the database.
 - `src/common`: shared plumbing.
   - `clock.ts`: the `Clock`, which `common.module.ts` provides to every module. `configure-app.ts`: settings the API and the tests' app share.
-  - `decorators/`: `@Public()` and `@AccountId()`. `exceptions/`: `ApiError`, a Nest `HttpException` with a `code`. `filters/`: the filter that sends every error in the API's shape. `pipes/`: the `ZodBody` pipe.
-  - `utils/`: `json-body.ts`, which reads a request body as Go's `json.Decoder` did, `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time-zone.ts`, Go's `time.LoadLocation` and wall clocks, through Intl.
+  - `decorators/`: `@Public()` and `@AccountId()`. `exceptions/`: `ApiError`, a Nest `HttpException` with a `code`. `filters/`: the filter that sends every error in the API's shape. `pipes/`: `ZodValidationPipe`, which validates a body against a contracts schema.
+  - `utils/`: `upload.ts`, which reads an uploaded file and sniffs its type as Go did, `query.ts`, which reads a query parameter as Go did, `text.ts`, which trims, counts and compares text as Go did, `send-immutable.ts`, which sends a stored file with Go's caching headers, `uuid.ts`, which reads a path's id as Go's `uuid.Parse` did, and `time-zone.ts`, Go's `time.LoadLocation` and wall clocks, through Intl.
 - `test/`: e2e tests (`*.e2e-spec.ts`), which run the whole app through supertest against the test database, and `test/support` for their harness. Unit specs (`*.spec.ts`) sit beside their source in `src/`.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -58,7 +58,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 - Read a query parameter with `queryValue(req, name)` and trim text with `trimSpace(s)`, so both behave as Go did (ESLint enforces it).
 - Send a stored file whose URL changes with it (an avatar, an Exercise's media) with `sendImmutable(res, file)`, for Go's caching headers.
 - Read an id from the path with `parseUuid(id)`, and answer `undefined` with the route's 404: Go took the 32-digit, `urn:uuid:` and braced forms as well.
-- Validate a body with a contracts schema: `@Body(ZodBody(schema)) body`. `ZodBody(schema, { optional: true })` reads a missing body as `{}`, for a route whose Go handler decoded one only when it was sent. A missing or empty body, or one the schema rejects, is `400 invalid_json`, as in Go; so is one the schema takes with more data after it, with Go's "must contain a single JSON object"; a JSON `null` reads as `{}`, as Go decoded it. Request schemas are `z.strictObject`, so an unknown field is refused as Go refused it; `ZodBody` refuses any other schema when the app starts. Rules about values, with their own error codes, belong to the handler.
+- Validate a body with a contracts schema: `@Body(new ZodValidationPipe(schema)) body`. Nest's JSON body parser reads a body sent as `application/json`, up to 1 MB (`src/common/configure-app.ts`), before the guard and the handler run. An empty body, or one sent as anything else, is no body. Malformed JSON is `400 invalid_json`; a body over 1 MB is `413 payload_too_large`. A well-formed body the schema refuses (`null`, a string, a wrong field) or a missing one is `400 validation_failed`, with a message built from zod's issues (`name: Invalid input: expected string, received number`). Request schemas are `z.strictObject`, so an unknown field is refused. A route whose body may be left out says so in its schema with `.default({})`, as `startSessionSchema` does. Rules about values, with their own error codes, belong to the handler.
 - Every error reaches the client as `{"error": {"code", "message"}}` (`src/common/filters/api-error.filter.ts`). Throw `ApiError(status, code, message)`, a Nest `HttpException` carrying its own `code`, for an error the client tells apart by its code, such as `session_in_progress`. A Nest built-in exception under 500 is sent with a code named after its status and its own message: `new NotFoundException('Routine not found.')` is `404 not_found`, `ConflictException` is `409 conflict`. A request no route takes, an unknown path or a known one asked with another method, is `404 not_found`. Anything else, a 5xx `HttpException` included, is logged and answered `500 internal` with a generic message.
 - Set the status explicitly with `@HttpCode` where Go's handler did not send 200: Nest answers a POST with 201 unless told otherwise.
 - Read a time column as the `Date` the driver gives, and send it as `toISOString()`: ISO 8601 in UTC, to the millisecond. Postgres keeps microseconds; the `Date` cuts them. The contracts check every time with `z.iso.datetime()`.
@@ -72,12 +72,10 @@ The API was ported from Go and answers as Go did, down to status codes, error bo
 
 The server still differs from Go in these ways. A port doesn't fix them, and a review doesn't report them again. Tracked by #128:
 
-- JSON keys are matched case-sensitively; Go matched them regardless of case.
-- A JSON body is parsed before the guard and the handler, so a bad body is `invalid_json` before a `401`, `404` or `missing_file`.
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
 - A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
 - A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
-- A time zone name (`timeZone`) is looked up in Node's ICU, not Go's tz database, so the names taken follow ICU's version: some Go refused are taken (`US/Pacific-New`), and a name in another case is refused as in Go except for an alias (`us/eastern` is taken). Separately, `POST /workouts/sessions` reads a chunked empty body as no body, where Go refused it as `invalid_json`.
+- A time zone name (`timeZone`) is looked up in Node's ICU, not Go's tz database, so the names taken follow ICU's version: some Go refused are taken (`US/Pacific-New`), and a name in another case is refused as in Go except for an alias (`us/eastern` is taken).
 
 Accepted, as Go's answer was a database error:
 
@@ -93,3 +91,5 @@ Accepted, as Go's answer was a database error:
 ## Tests
 
 Tests run the full app against the real `fitness_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first, and `test/support/env.ts` sets the environment the app reads (a token TTL of an hour, the test secret and database). `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.
+
+Send a raw JSON string with `.set('Content-Type', 'application/json')`: supertest sends a bare string such as `.send('null')` as a form, and the server reads only `application/json` bodies as JSON.

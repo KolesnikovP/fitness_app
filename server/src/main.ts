@@ -10,7 +10,7 @@ import { configureApp } from './common/configure-app';
 import type { Env } from './config/env';
 
 async function main(): Promise<void> {
-  // configureApp installs the only body parser.
+  // configureApp adds the one body parser: JSON only.
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   configureApp(app);
   app.enableShutdownHooks();

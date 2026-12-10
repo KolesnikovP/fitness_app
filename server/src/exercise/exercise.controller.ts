@@ -5,7 +5,7 @@ import type { Request, Response } from 'express';
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { sendImmutable } from '../common/utils/send-immutable';
 import { readUploadedFile } from '../common/utils/upload';
-import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { queryValue } from '../common/utils/query';
 import { ExerciseService, type MediaKind } from './exercise.service';
 
@@ -28,7 +28,10 @@ export class ExerciseController {
   /** A Custom exercise of the caller's own. */
   @Post()
   @HttpCode(201)
-  create(@AccountId() callerId: string, @Body(ZodBody(createExerciseSchema)) body: CreateExercise): Promise<Exercise> {
+  create(
+    @AccountId() callerId: string,
+    @Body(new ZodValidationPipe(createExerciseSchema)) body: CreateExercise,
+  ): Promise<Exercise> {
     return this.exercises.create(callerId, body);
   }
 

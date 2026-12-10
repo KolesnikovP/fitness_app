@@ -6,10 +6,11 @@ import { ApiError, invalidJson } from '../exceptions/api-error';
 
 /**
  * Sends every error in the API's one shape, `{"error": {"code", "message"}}`:
- * an ApiError with its own code; a body the parser refused, such as one over
- * 1 MB, as invalid_json; any other Nest HttpException under 500 with a code
- * named after its status (`not_found`, `conflict`, ...), so an unknown route
- * is a 404 not_found; and anything else as a logged, generic 500 internal.
+ * an ApiError with its own code; a body that isn't well-formed JSON as
+ * invalid_json; any other Nest HttpException under 500 with a code named
+ * after its status (`not_found`, `payload_too_large`, ...), so an unknown
+ * route is a 404 not_found; and anything else as a logged, generic 500
+ * internal.
  */
 @Catch()
 export class ApiErrorFilter implements ExceptionFilter {
@@ -33,7 +34,7 @@ export class ApiErrorFilter implements ExceptionFilter {
 /** The error the client is told of, or null for one it must not see. */
 function asApiError(exception: unknown): ApiError | null {
   if (exception instanceof ApiError) return exception;
-  if (isBodyParserError(exception)) return invalidJson();
+  if (isMalformedJson(exception)) return invalidJson();
   if (exception instanceof HttpException && exception.getStatus() < 500) {
     const status = exception.getStatus();
     return new ApiError(status, statusCode(status), exception.message);
@@ -53,14 +54,13 @@ function send(res: Response, error: ApiError): void {
 }
 
 /**
- * body-parser's errors carry a type such as "entity.parse.failed" or
- * "entity.too.large". Nest wraps them in an HttpException, with the original
- * as its cause.
+ * The body parser's error for a body that isn't JSON, of type
+ * "entity.parse.failed". Nest wraps the parser's errors in an HttpException,
+ * with the original as its cause.
  */
-function isBodyParserError(exception: unknown): boolean {
+function isMalformedJson(exception: unknown): boolean {
   const cause = exception instanceof HttpException ? exception.cause : exception;
-  const type = (cause as { type?: unknown } | null)?.type;
-  return typeof type === 'string' && type.startsWith('entity.');
+  return (cause as { type?: unknown } | null)?.type === 'entity.parse.failed';
 }
 
 function errorStack(exception: unknown): string {
