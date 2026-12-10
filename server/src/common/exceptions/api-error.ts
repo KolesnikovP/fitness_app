@@ -16,12 +16,12 @@ export class ApiError extends HttpException {
   }
 }
 
-/** The reply to a body that isn't JSON the request type takes. */
+/** The reply to a body that isn't well-formed JSON. */
 export function invalidJson(): ApiError {
   return new ApiError(400, 'invalid_json', 'Request body must be valid JSON.');
 }
 
-/** The reply to a body with more data after its JSON value. */
-export function notSingleObject(): ApiError {
-  return new ApiError(400, 'invalid_json', 'Request body must contain a single JSON object.');
+/** The reply to a well-formed body its schema refuses; message says what is wrong. */
+export function validationFailed(message: string): ApiError {
+  return new ApiError(400, 'validation_failed', message);
 }

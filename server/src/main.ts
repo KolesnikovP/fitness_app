@@ -10,8 +10,7 @@ import { configureApp } from './common/configure-app';
 import type { Env } from './config/env';
 
 async function main(): Promise<void> {
-  // configureApp installs the only body parser.
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create(AppModule);
   configureApp(app);
   app.enableShutdownHooks();
   const port = app.get<ConfigService<Env, true>>(ConfigService).get('PORT', { infer: true });

@@ -26,10 +26,8 @@ import {
 import type { Request } from 'express';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
-import { invalidJson } from '../common/exceptions/api-error';
-import { sentFormBody } from '../common/configure-app';
 import { queryValue } from '../common/utils/query';
-import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { WorkoutService } from './workout.service';
 
 /**
@@ -46,11 +44,8 @@ export class WorkoutController {
   @HttpCode(201)
   start(
     @AccountId() callerId: string,
-    @Req() req: Request,
-    @Body(ZodBody(startSessionSchema, { optional: true })) body: StartSession,
+    @Body(new ZodValidationPipe(startSessionSchema)) body: StartSession,
   ): Promise<Session> {
-    // Go decoded any body sent as JSON, so a form is invalid_json too.
-    if (sentFormBody(req)) throw invalidJson();
     return this.workouts.start(callerId, body);
   }
 
@@ -74,7 +69,7 @@ export class WorkoutController {
   rename(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(renameSessionSchema)) body: RenameSession,
+    @Body(new ZodValidationPipe(renameSessionSchema)) body: RenameSession,
   ): Promise<Session> {
     return this.workouts.rename(callerId, id, body);
   }
@@ -105,7 +100,7 @@ export class WorkoutController {
   addExercise(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(addExerciseSchema)) body: AddExercise,
+    @Body(new ZodValidationPipe(addExerciseSchema)) body: AddExercise,
   ): Promise<Session> {
     return this.workouts.addExercise(callerId, id, body);
   }
@@ -115,7 +110,7 @@ export class WorkoutController {
     @AccountId() callerId: string,
     @Param('id') id: string,
     @Param('sessionExerciseId') sessionExerciseId: string,
-    @Body(ZodBody(changeExerciseSchema)) body: ChangeExercise,
+    @Body(new ZodValidationPipe(changeExerciseSchema)) body: ChangeExercise,
   ): Promise<Session> {
     return this.workouts.changeExercise(callerId, id, sessionExerciseId, body);
   }
@@ -135,7 +130,7 @@ export class WorkoutController {
     @AccountId() callerId: string,
     @Param('id') id: string,
     @Param('sessionExerciseId') sessionExerciseId: string,
-    @Body(ZodBody(saveSetSchema)) body: SaveSet,
+    @Body(new ZodValidationPipe(saveSetSchema)) body: SaveSet,
   ): Promise<Session> {
     return this.workouts.logSet(callerId, id, sessionExerciseId, body);
   }
@@ -145,7 +140,7 @@ export class WorkoutController {
     @AccountId() callerId: string,
     @Param('id') id: string,
     @Param('setId') setId: string,
-    @Body(ZodBody(saveSetSchema)) body: SaveSet,
+    @Body(new ZodValidationPipe(saveSetSchema)) body: SaveSet,
   ): Promise<Session> {
     return this.workouts.editSet(callerId, id, setId, body);
   }
@@ -160,7 +155,7 @@ export class WorkoutController {
   createSuperset(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(createSupersetSchema)) body: CreateSuperset,
+    @Body(new ZodValidationPipe(createSupersetSchema)) body: CreateSuperset,
   ): Promise<Session> {
     return this.workouts.createSuperset(callerId, id, body);
   }
@@ -191,7 +186,7 @@ export class WorkoutController {
   saveAsRoutine(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(saveAsRoutineSchema)) body: SaveAsRoutine,
+    @Body(new ZodValidationPipe(saveAsRoutineSchema)) body: SaveAsRoutine,
   ): Promise<Routine> {
     return this.workouts.saveAsRoutine(callerId, id, body);
   }

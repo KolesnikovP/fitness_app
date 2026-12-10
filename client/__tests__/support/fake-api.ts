@@ -1,5 +1,20 @@
+import {
+  addExerciseSchema,
+  changeExerciseSchema,
+  createExerciseSchema,
+  createSupersetSchema,
+  emailAndPasswordSchema,
+  renameSessionSchema,
+  saveAsRoutineSchema,
+  saveRoutineSchema,
+  saveSetSchema,
+  startSessionSchema,
+  updateMeSchema,
+  updatePostSchema,
+} from '@fitness/contracts';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import type { z } from 'zod';
 
 import type { AuthResponse } from '@/entities/auth';
 import { apiUrl } from '@/shared/api';
@@ -360,6 +375,35 @@ export const fakeApi = {
 
 function error(status: number, code: string, message: string) {
   return HttpResponse.json({ error: { code, message } }, { status });
+}
+
+/**
+ * request's JSON body validated against its contracts schema, or the 400 the
+ * real API sends instead: invalid_json for a body sent as JSON that isn't a
+ * JSON object or array, validation_failed for one the schema refuses. A body
+ * not sent as JSON reads as none, which only an optional schema takes.
+ */
+async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body: T } | { response: Response }> {
+  const text = await request.text();
+  let value: unknown;
+  if (text && request.headers.get('Content-Type')?.startsWith('application/json')) {
+    try {
+      value = JSON.parse(text);
+    } catch {
+      value = undefined;
+    }
+    if (typeof value !== 'object' || value === null) {
+      return { response: error(400, 'invalid_json', 'Request body must be valid JSON.') };
+    }
+  }
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    const message = result.error.issues
+      .map((issue) => (issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+      .join('; ');
+    return { response: error(400, 'validation_failed', message) };
+  }
+  return { body: result.data as T };
 }
 
 function caller(request: Request) {
@@ -896,8 +940,9 @@ const handlers = [
   http.post('*/workouts/sessions', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const text = await request.text();
-    const { routineId, timeZone } = (text ? JSON.parse(text) : {}) as { routineId?: string; timeZone?: string };
+    const read = await readBody<{ routineId?: string | null; timeZone?: string | null }>(request, startSessionSchema);
+    if ('response' in read) return read.response;
+    const { routineId, timeZone } = read.body;
     const routine = routineId == null ? null : routines.find((r) => r.id === routineId && r.ownerId === account.id);
     if (routine === undefined) return routineNotFound();
     if (sessions.some((s) => s.ownerId === account.id && !s.finishedAt)) {
@@ -906,7 +951,7 @@ const handlers = [
     const session = fakeApi.addSession(account.id);
     let zone: string | undefined = 'UTC';
     try {
-      zone = new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
+      zone = new Intl.DateTimeFormat('en-US', { timeZone: timeZone ?? undefined }).resolvedOptions().timeZone;
     } catch {
       // An unknown time zone: named in UTC, as the real API does.
     }
@@ -958,7 +1003,9 @@ const handlers = [
   http.patch('*/workouts/sessions/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { name } = (await request.json()) as { name?: string };
+    const read = await readBody<{ name?: string }>(request, renameSessionSchema);
+    if ('response' in read) return read.response;
+    const { name } = read.body;
     if (name === undefined) return error(400, 'missing_name', 'Send the name as "name"; an empty one clears it.');
     const trimmed = name.trim();
     if ([...trimmed].length > 60) return error(400, 'name_too_long', 'Names can be at most 60 characters.');
@@ -1061,7 +1108,9 @@ const handlers = [
   http.post('*/workouts/sessions/:id/exercises', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { exerciseId } = (await request.json()) as { exerciseId: string };
+    const read = await readBody<{ exerciseId: string }>(request, addExerciseSchema);
+    if ('response' in read) return read.response;
+    const { exerciseId } = read.body;
     if (!visibleExercise(account, exerciseId)) return error(404, 'exercise_not_found', 'Exercise not found.');
     const { session, response } = sessionInProgress(account, params.id);
     if (!session) return response;
@@ -1081,7 +1130,9 @@ const handlers = [
   http.patch('*/workouts/sessions/:id/exercises/:sessionExerciseId', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { note, exerciseId } = (await request.json()) as { note?: string; exerciseId?: string };
+    const read = await readBody<{ note?: string; exerciseId?: string }>(request, changeExerciseSchema);
+    if ('response' in read) return read.response;
+    const { note, exerciseId } = read.body;
     if (typeof note !== 'string' && typeof exerciseId !== 'string') {
       return error(400, 'invalid_note', 'Send a note (an empty one clears it), or an exerciseId to swap to.');
     }
@@ -1121,7 +1172,9 @@ const handlers = [
   http.post('*/workouts/sessions/:id/exercises/:sessionExerciseId/sets', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const body = (await request.json()) as SetBody;
+    const read = await readBody<SetBody>(request, saveSetSchema);
+    if ('response' in read) return read.response;
+    const body = read.body;
     const invalid = invalidSet(body);
     if (invalid) return invalid;
     const { session, response } = sessionInProgress(account, params.id);
@@ -1136,7 +1189,9 @@ const handlers = [
   http.patch('*/workouts/sessions/:id/sets/:setId', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const body = (await request.json()) as SetBody;
+    const read = await readBody<SetBody>(request, saveSetSchema);
+    if ('response' in read) return read.response;
+    const body = read.body;
     const invalid = invalidSet(body);
     if (invalid) return invalid;
     const { session, response } = sessionInProgress(account, params.id);
@@ -1168,7 +1223,9 @@ const handlers = [
   http.post('*/workouts/sessions/:id/supersets', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { sessionExerciseIds } = (await request.json()) as { sessionExerciseIds?: string[] };
+    const read = await readBody<{ sessionExerciseIds?: string[] }>(request, createSupersetSchema);
+    if ('response' in read) return read.response;
+    const { sessionExerciseIds } = read.body;
     const ids = [...new Set(sessionExerciseIds ?? [])];
     if (ids.length < 2) {
       return error(400, 'invalid_superset', 'A superset needs at least two different exercises.');
@@ -1220,7 +1277,9 @@ const handlers = [
   http.post('*/workouts/sessions/:id/routine', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { name } = (await request.json()) as { name?: string };
+    const read = await readBody<{ name?: string }>(request, saveAsRoutineSchema);
+    if ('response' in read) return read.response;
+    const { name } = read.body;
     const session = sessions.find((s) => s.id === params.id && s.ownerId === account.id);
     if (!session) return error(404, 'session_not_found', 'Workout not found.');
     if (!session.finishedAt) {
@@ -1269,7 +1328,9 @@ const handlers = [
   http.post('*/routines', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const planned = plannedRoutine(account, (await request.json()) as { name?: string; slots?: SlotBody[] });
+    const read = await readBody<{ name?: string; slots?: SlotBody[] }>(request, saveRoutineSchema);
+    if ('response' in read) return read.response;
+    const planned = plannedRoutine(account, read.body);
     if ('response' in planned) return planned.response;
     const routine = { id: `routine-${nextId++}`, ownerId: account.id, updatedAt: new Date().toISOString(), ...planned };
     routines.push(routine);
@@ -1286,7 +1347,9 @@ const handlers = [
   http.put('*/routines/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const planned = plannedRoutine(account, (await request.json()) as { name?: string; slots?: SlotBody[] });
+    const read = await readBody<{ name?: string; slots?: SlotBody[] }>(request, saveRoutineSchema);
+    if ('response' in read) return read.response;
+    const planned = plannedRoutine(account, read.body);
     if ('response' in planned) return planned.response;
     const routine = routines.find((r) => r.id === params.id && r.ownerId === account.id);
     if (!routine) return routineNotFound();
@@ -1305,7 +1368,9 @@ const handlers = [
   }),
 
   http.post('*/auth/signup', async ({ request }) => {
-    const { email, password } = (await request.json()) as { email: string; password: string };
+    const read = await readBody<{ email: string; password: string }>(request, emailAndPasswordSchema);
+    if ('response' in read) return read.response;
+    const { email, password } = read.body;
     if (!email.includes('@')) return error(400, 'invalid_email', 'Enter a valid email address.');
     if (password.length < 8) return error(400, 'invalid_password', 'Password must be 8 to 72 characters.');
     if (fakeApi.findAccount(email)) return error(409, 'email_taken', 'An account with this email already exists.');
@@ -1318,7 +1383,9 @@ const handlers = [
   }),
 
   http.post('*/auth/login', async ({ request }) => {
-    const { email, password } = (await request.json()) as { email: string; password: string };
+    const read = await readBody<{ email: string; password: string }>(request, emailAndPasswordSchema);
+    if ('response' in read) return read.response;
+    const { email, password } = read.body;
     const account = fakeApi.findAccount(email);
     if (!account || account.password !== password) {
       return error(401, 'invalid_credentials', 'Email or password is incorrect.');
@@ -1338,7 +1405,9 @@ const handlers = [
   http.patch('*/users/me', async ({ request }) => {
     const account = caller(request);
     if (!account) return error(401, 'unauthorized', 'Log in to continue.');
-    const { unitPreference, name } = (await request.json()) as { unitPreference?: unknown; name?: string };
+    const read = await readBody<{ unitPreference?: unknown; name?: string }>(request, updateMeSchema);
+    if ('response' in read) return read.response;
+    const { unitPreference, name } = read.body;
     if (name === undefined && unitPreference === undefined) {
       return error(400, 'nothing_to_update', 'Send "name", "unitPreference" or both.');
     }
@@ -1410,19 +1479,15 @@ const handlers = [
   http.post('*/exercises', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const {
-      name,
-      muscleGroup,
-      equipmentType,
-      secondaryMuscles = [],
-      instructions = [],
-    } = (await request.json()) as {
+    const read = await readBody<{
       name?: string;
       muscleGroup: MuscleGroup;
       equipmentType: EquipmentType;
       secondaryMuscles?: MuscleGroup[];
       instructions?: string[];
-    };
+    }>(request, createExerciseSchema);
+    if ('response' in read) return read.response;
+    const { name, muscleGroup, equipmentType, secondaryMuscles = [], instructions = [] } = read.body;
     if (!name?.trim()) return error(400, 'invalid_name', 'Name must be 1 to 100 characters.');
     if (secondaryMuscles.includes(muscleGroup) || new Set(secondaryMuscles).size !== secondaryMuscles.length) {
       return error(400, 'invalid_secondary_muscles', 'secondaryMuscles must be distinct, not including muscleGroup.');
@@ -1494,7 +1559,9 @@ const handlers = [
   http.patch('*/posts/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { caption } = (await request.json()) as { caption?: string };
+    const read = await readBody<{ caption?: string }>(request, updatePostSchema);
+    if ('response' in read) return read.response;
+    const { caption } = read.body;
     if (caption === undefined) {
       return error(400, 'missing_caption', 'Send the caption as "caption"; an empty one clears it.');
     }

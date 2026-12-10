@@ -313,10 +313,12 @@ export type ExerciseProgress = z.infer<typeof exerciseProgressSchema>;
  * Session, or one from routineId. timeZone is the IANA time zone a freeform
  * Session is named in.
  */
-export const startSessionSchema = z.strictObject({
-  routineId: z.string().nullish(),
-  timeZone: z.string().nullish(),
-});
+export const startSessionSchema = z
+  .strictObject({
+    routineId: z.string().nullish(),
+    timeZone: z.string().nullish(),
+  })
+  .default({});
 
 export type StartSession = z.infer<typeof startSessionSchema>;
 

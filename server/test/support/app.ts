@@ -41,7 +41,7 @@ export async function startApp(options: StartAppOptions = {}): Promise<TestApp> 
   }
 
   const moduleRef = await builder.compile();
-  const nest = moduleRef.createNestApplication({ bodyParser: false });
+  const nest = moduleRef.createNestApplication();
   configureApp(nest);
   await nest.init();
 

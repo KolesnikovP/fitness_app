@@ -8,7 +8,7 @@ import { ApiError } from '../common/exceptions/api-error';
 import { queryValue } from '../common/utils/query';
 import { sendImmutable } from '../common/utils/send-immutable';
 import { imageType, readUploadedFile } from '../common/utils/upload';
-import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { loadLocation } from '../common/utils/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
@@ -28,7 +28,7 @@ export class UserController {
   }
 
   @Patch()
-  update(@AccountId() accountId: string, @Body(ZodBody(updateMeSchema)) body: UpdateMe): Promise<Me> {
+  update(@AccountId() accountId: string, @Body(new ZodValidationPipe(updateMeSchema)) body: UpdateMe): Promise<Me> {
     return this.users.update(accountId, body);
   }
 

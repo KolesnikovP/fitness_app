@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { http, HttpResponse } from 'msw';
 
-import { fakeApi } from './support/fake-api';
+import { fakeApi, server } from './support/fake-api';
 import { secureStore } from './support/secure-store';
 
 const TOKEN_KEY = 'auth-token';
@@ -79,6 +80,29 @@ describe('auth flow', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sign up' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists.');
+  });
+
+  it('shows the message of a body the API refuses as validation_failed', async () => {
+    server.use(
+      http.post(
+        '*/auth/login',
+        () =>
+          HttpResponse.json(
+            { error: { code: 'validation_failed', message: 'email: Invalid input: expected string, received number' } },
+            { status: 400 },
+          ),
+        { once: true },
+      ),
+    );
+    await launchApp();
+
+    await fillCredentials('lifter@example.com', PASSWORD);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'email: Invalid input: expected string, received number',
+    );
+    expect(screen.getByRole('header', { name: 'Log in' })).toBeVisible();
   });
 });
 

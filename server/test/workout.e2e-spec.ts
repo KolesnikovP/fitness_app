@@ -43,20 +43,6 @@ describe('StartSession', () => {
 
     expect(res.status).toBe(401);
   });
-
-  // Not in workout_test.go: Go decoded any body that was sent as JSON, so a
-  // form is invalid_json, and no session starts.
-  test('refuses a body that is not JSON, such as a form', async () => {
-    const { token } = await signUp(app);
-
-    const res = await app.http
-      .post('/workouts/sessions')
-      .set('Authorization', `Bearer ${token}`)
-      .field('timeZone', 'Europe/Rome');
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_json']);
-    expect((await send('get', '/workouts/sessions/current', token)).body.session).toBeNull();
-  });
 });
 
 describe('CurrentSession', () => {

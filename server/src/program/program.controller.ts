@@ -3,7 +3,7 @@ import { type Routine, type RoutineList, type SaveRoutine, saveRoutineSchema } f
 
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { parseUuid } from '../common/utils/uuid';
-import { ZodBody } from '../common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { ProgramService, routineNotFound, toRoutineInput } from './program.service';
 
 /** The id in a Routine's path; routine_not_found if it isn't a UUID. */
@@ -26,7 +26,10 @@ export class ProgramController {
 
   @Post()
   @HttpCode(201)
-  create(@AccountId() callerId: string, @Body(ZodBody(saveRoutineSchema)) body: SaveRoutine): Promise<Routine> {
+  create(
+    @AccountId() callerId: string,
+    @Body(new ZodValidationPipe(saveRoutineSchema)) body: SaveRoutine,
+  ): Promise<Routine> {
     return this.program.createRoutine(callerId, toRoutineInput(body));
   }
 
@@ -40,7 +43,7 @@ export class ProgramController {
   replace(
     @AccountId() callerId: string,
     @Param('id') id: string,
-    @Body(ZodBody(saveRoutineSchema)) body: SaveRoutine,
+    @Body(new ZodValidationPipe(saveRoutineSchema)) body: SaveRoutine,
   ): Promise<Routine> {
     const uuid = routineId(id);
     return this.program.replace(callerId, uuid, toRoutineInput(body));

@@ -13,11 +13,11 @@ import { z } from 'zod';
 
 import { Public } from '../src/common/decorators/public.decorator';
 import { ApiError } from '../src/common/exceptions/api-error';
-import { ZodBody } from '../src/common/pipes/zod-body.pipe';
+import { ZodValidationPipe } from '../src/common/pipes/zod-validation.pipe';
 import { startApp, type TestApp } from './support/app';
 
 const echoSchema = z.strictObject({ name: z.string(), reps: z.number().optional() });
-const optionalSchema = z.strictObject({ name: z.string().optional() });
+const optionalSchema = z.strictObject({ name: z.string().optional() }).default({});
 
 @Controller('test-errors')
 @Public()
@@ -49,13 +49,13 @@ class ErrorsTestController {
 
   @Post('echo')
   @HttpCode(200)
-  echo(@Body(ZodBody(echoSchema)) body: z.infer<typeof echoSchema>): unknown {
+  echo(@Body(new ZodValidationPipe(echoSchema)) body: z.infer<typeof echoSchema>): unknown {
     return body;
   }
 
   @Post('optional')
   @HttpCode(200)
-  optional(@Body(ZodBody(optionalSchema)) body: z.infer<typeof optionalSchema>): unknown {
+  optional(@Body(new ZodValidationPipe(optionalSchema)) body: z.infer<typeof optionalSchema>): unknown {
     return body;
   }
 }
@@ -159,13 +159,6 @@ test('a body matching the schema reaches the handler', async () => {
   expect(res.body).toEqual({ name: 'Squat', reps: 5 });
 });
 
-test('a JSON body is read whatever its Content-Type, as Go read it', async () => {
-  const res = await app.http.post('/test-errors/echo').set('Content-Type', 'text/plain').send('{"name": "Squat"}');
-
-  expect(res.status).toBe(200);
-  expect(res.body).toEqual({ name: 'Squat' });
-});
-
 test('malformed JSON is invalid_json', async () => {
   const res = await app.http.post('/test-errors/echo').set('Content-Type', 'application/json').send('{"name": ');
 
@@ -173,71 +166,53 @@ test('malformed JSON is invalid_json', async () => {
   expect(res.body).toEqual(invalidJson);
 });
 
-test('an unknown field is invalid_json', async () => {
-  const res = await app.http.post('/test-errors/echo').send({ name: 'Squat', weight: 100 });
-
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual(invalidJson);
-});
-
-test('a field of the wrong type is invalid_json', async () => {
-  const res = await app.http.post('/test-errors/echo').send({ name: 5 });
-
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual(invalidJson);
-});
-
-test('a missing body is invalid_json', async () => {
-  const res = await app.http.post('/test-errors/echo');
-
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual(invalidJson);
-});
-
-test('a body over 1 MB is invalid_json', async () => {
-  const res = await app.http.post('/test-errors/echo').send({ name: 'x'.repeat(1024 * 1024) });
-
-  expect(res.status).toBe(400);
-  expect(res.body).toEqual(invalidJson);
-});
-
-// Go decoded the first JSON value, then refused any more data with its own
-// message, unless what followed began with } or ] (json.Decoder.More). Each
-// answer is what the Go API gave, found by running it.
-describe('data after the JSON value, as Go read it', () => {
-  const singleObject = {
-    error: { code: 'invalid_json', message: 'Request body must contain a single JSON object.' },
-  };
-
-  test.each(['{"name": "Squat"} {', '{"name": "Squat"}x', '{"name": "}"} 1'])(
-    '%s is not a single JSON object',
-    async (body) => {
-      const res = await app.http.post('/test-errors/echo').send(body);
-
-      expect(res.status).toBe(400);
-      expect(res.body).toEqual(singleObject);
-    },
-  );
-
-  test('a value the schema refuses is invalid_json first', async () => {
-    const res = await app.http.post('/test-errors/echo').send('{"weight": 100} x');
-
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual(invalidJson);
-  });
-
-  test.each(['{"name": "Squat"}}', '{"name": "Squat"} ]'])('%s is read, as Go read it', async (body) => {
+describe('a well-formed body the schema refuses is validation_failed, saying what is wrong', () => {
+  test.each([
+    ['a field of the wrong type', { name: 5 }, /name/],
+    ['a missing required field', { reps: 5 }, /name/],
+    ['an unknown field', { name: 'Squat', weight: 100 }, /weight/],
+  ])('%s', async (_, body, names) => {
     const res = await app.http.post('/test-errors/echo').send(body);
 
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ name: 'Squat' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('validation_failed');
+    expect(res.body.error.message).toMatch(names);
   });
 
-  // Go's scanner ends a null at the first byte after it, space or not.
-  test.each(['null x', 'nullx', 'null5'])('%s is not a single JSON object', async (body) => {
-    const res = await app.http.post('/test-errors/optional').send(body);
+  test('a JSON value other than an object', async () => {
+    const res = await app.http.post('/test-errors/echo').send([{ name: 'Squat' }]);
 
     expect(res.status).toBe(400);
-    expect(res.body).toEqual(singleObject);
+    expect(res.body.error.code).toBe('validation_failed');
   });
+
+  test('no body at all', async () => {
+    const res = await app.http.post('/test-errors/echo');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('validation_failed');
+  });
+});
+
+test('a route whose schema makes the body optional takes a request without one', async () => {
+  const res = await app.http.post('/test-errors/optional');
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({});
+});
+
+test('a body up to 1 MB is read', async () => {
+  const name = 'x'.repeat(512 * 1024);
+
+  const res = await app.http.post('/test-errors/echo').send({ name });
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ name });
+});
+
+test('a body over 1 MB is refused as 413 payload_too_large', async () => {
+  const res = await app.http.post('/test-errors/echo').send({ name: 'x'.repeat(1024 * 1024) });
+
+  expect(res.status).toBe(413);
+  expect(res.body.error.code).toBe('payload_too_large');
 });
