@@ -91,3 +91,5 @@ Accepted, as Go's answer was a database error:
 ## Tests
 
 Tests run the full app against the real `fitness_test` database through supertest: `startApp()` in `test/support/app.ts`, or `startApp({ now })` to pin the Clock. Nothing is mocked. They never truncate tables: each test creates its own accounts with `uniqueEmail()`, so test files run in parallel. Jest's global setup creates and migrates the test database first, and `test/support/env.ts` sets the environment the app reads (a token TTL of an hour, the test secret and database). `app.get(TOKEN)` returns a provider a module exports, to test it as its users inject it; `execSql()` (`test/support/database.ts`) sets up a state the API can't reach, such as an account deleted under a valid token.
+
+Send a raw JSON string with `.set('Content-Type', 'application/json')`: supertest sends a bare string such as `.send('null')` as a form, and the server reads only `application/json` bodies as JSON.

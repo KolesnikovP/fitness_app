@@ -5,8 +5,10 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR)
 # Runs each workspace's .lintstagedrc on its own staged files.
 npx lint-staged
 
-if echo "$staged" | grep -q '^client/'; then
-  (cd client && npm run typecheck && npm test -- --runInBand)
+# The client's fake API reads packages/contracts, so a contracts change can
+# break the client's types and tests too.
+if echo "$staged" | grep -qE '^(client|packages)/'; then
+  (cd client && npm run typecheck && npm test -- --runInBand) || exit 1
 fi
 
 if echo "$staged" | grep -qE '^(server|packages)/'; then
