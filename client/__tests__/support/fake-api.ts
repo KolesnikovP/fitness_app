@@ -4,14 +4,21 @@ import {
   createExerciseSchema,
   createSupersetSchema,
   emailAndPasswordSchema,
+  equipmentTypeSchema,
+  muscleGroupSchema,
   renameSessionSchema,
   saveAsRoutineSchema,
   saveRoutineSchema,
   saveSetSchema,
+  setTypeSchema,
   startSessionSchema,
+  unitPreferenceSchema,
   updateMeSchema,
   updatePostSchema,
   validationMessage,
+  weightUnitSchema,
+  type SaveRoutine,
+  type SaveSet,
 } from '@fitness/contracts';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -382,10 +389,12 @@ function error(status: number, code: string, message: string) {
  * request's JSON body, validated against its contracts schema, or the 400 the
  * real API sends instead: invalid_json for malformed JSON, validation_failed
  * for a body the schema refuses. A body not sent as JSON, or an empty one,
- * reads as none, which only an optional schema takes. T is the part of the
- * schema's type the handler reads, without the nulls it doesn't model.
+ * reads as none, which only an optional schema takes.
  */
-async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body: T } | { response: Response }> {
+async function readBody<S extends z.ZodType>(
+  request: Request,
+  schema: S,
+): Promise<{ body: z.output<S> } | { response: Response }> {
   const text = await request.text();
   let value: unknown;
   if (text && /^\s*application\/json\s*(;|$)/i.test(request.headers.get('Content-Type') ?? '')) {
@@ -397,7 +406,7 @@ async function readBody<T>(request: Request, schema: z.ZodType): Promise<{ body:
   }
   const result = schema.safeParse(value);
   if (!result.success) return { response: error(400, 'validation_failed', validationMessage(result.error)) };
-  return { body: result.data as T };
+  return { body: result.data };
 }
 
 function caller(request: Request) {
@@ -719,27 +728,36 @@ function setNotFound() {
   return error(404, 'set_not_found', "That set isn't in this workout.");
 }
 
-/** The 400 the real API sends for a Set it won't log or save, or null if it's valid. */
-type SetBody = Partial<Omit<FakeSet, 'id' | 'exerciseId' | 'supersetId'>>;
-
-function invalidSet({ weight, weightUnit, reps, rpe = null, note = '', type = 'normal' }: SetBody) {
-  if (!['normal', 'warmup', 'failure', 'drop'].includes(type)) {
-    return error(400, 'invalid_set_type', 'type must be "normal", "warmup", "failure" or "drop", or left blank.');
+/**
+ * The Set the real API would log or save from body, or the 400 it sends
+ * instead. A null field counts as left out, and a blank type is a normal Set.
+ */
+function validSet(body: SaveSet) {
+  const type = setTypeSchema.safeParse(body.type || 'normal');
+  if (!type.success) {
+    return {
+      response: error(400, 'invalid_set_type', 'type must be "normal", "warmup", "failure" or "drop", or left blank.'),
+    };
   }
-  if (typeof weight !== 'number' || weight < 0 || weight > 9999.99) {
-    return error(400, 'invalid_weight', 'Weight must be from 0 to 9999.99.');
+  const weight = body.weight ?? null;
+  if (weight === null || weight < 0 || weight > 9999.99) {
+    return { response: error(400, 'invalid_weight', 'Weight must be from 0 to 9999.99.') };
   }
-  if (weightUnit !== 'kg' && weightUnit !== 'lb') {
-    return error(400, 'invalid_weight_unit', 'weightUnit must be "kg" or "lb".');
+  const weightUnit = weightUnitSchema.safeParse(body.weightUnit ?? '');
+  if (!weightUnit.success) {
+    return { response: error(400, 'invalid_weight_unit', 'weightUnit must be "kg" or "lb".') };
   }
-  if (!Number.isInteger(reps) || reps! < 1 || reps! > 1000) {
-    return error(400, 'invalid_reps', 'Reps must be from 1 to 1000.');
+  const reps = body.reps ?? null;
+  if (reps === null || reps < 1 || reps > 1000) {
+    return { response: error(400, 'invalid_reps', 'Reps must be from 1 to 1000.') };
   }
-  if (rpe !== null && (typeof rpe !== 'number' || rpe < 1 || rpe > 10 || !Number.isInteger(rpe * 2))) {
-    return error(400, 'invalid_rpe', 'RPE must be from 1 to 10 in half steps, or left blank.');
+  const rpe = body.rpe ?? null;
+  if (rpe !== null && (rpe < 1 || rpe > 10 || !Number.isInteger(rpe * 2))) {
+    return { response: error(400, 'invalid_rpe', 'RPE must be from 1 to 10 in half steps, or left blank.') };
   }
-  if (note.trim().length > 500) return error(400, 'invalid_note', 'Notes can be at most 500 characters.');
-  return null;
+  const note = (body.note ?? '').trim();
+  if (note.length > 500) return { response: error(400, 'invalid_note', 'Notes can be at most 500 characters.') };
+  return { set: { weight, weightUnit: weightUnit.data, reps, rpe, note, type: type.data } };
 }
 
 function exerciseName(id: string) {
@@ -761,52 +779,59 @@ function routineNotFound() {
   return error(404, 'routine_not_found', 'Routine not found.');
 }
 
-type SlotBody = Partial<Omit<FakeSlot, 'id'>>;
-
 /**
  * The routine the real API would save from body, tidied as it does, or the
- * error response it sends instead.
+ * error response it sends instead. A null slot, or a null field in one,
+ * counts as left out.
  */
-function plannedRoutine(account: FakeAccount, body: { name?: string; slots?: SlotBody[] }) {
+function plannedRoutine(account: FakeAccount, body: SaveRoutine) {
   const name = (body.name ?? '').trim();
   if (name.length < 1 || name.length > 100) {
     return { response: error(400, 'invalid_name', 'Name must be 1 to 100 characters.') };
   }
-  const slots = body.slots ?? [];
-  if (slots.length === 0) return { response: error(400, 'invalid_slots', 'Add at least one exercise.') };
-  if (slots.length > 50) return { response: error(400, 'invalid_slots', 'A routine can have at most 50 exercises.') };
+  const sent = body.slots ?? [];
+  if (sent.length === 0) return { response: error(400, 'invalid_slots', 'Add at least one exercise.') };
+  if (sent.length > 50) return { response: error(400, 'invalid_slots', 'A routine can have at most 50 exercises.') };
+  const slots: Omit<FakeSlot, 'id'>[] = [];
   const groupOrder: number[] = [];
   const groupSizes = new Map<number, number>();
-  for (const slot of slots) {
-    const { targetSets, targetReps, targetWeight, weightUnit, restSeconds = null, supersetGroup = null } = slot;
-    if (!Number.isInteger(targetSets) || targetSets! < 1 || targetSets! > 20) {
+  for (const slot of sent) {
+    const targetSets = slot?.targetSets ?? 0;
+    if (targetSets < 1 || targetSets > 20) {
       return { response: error(400, 'invalid_target_sets', 'Target sets must be from 1 to 20.') };
     }
-    if (!Number.isInteger(targetReps) || targetReps! < 1 || targetReps! > 1000) {
+    const targetReps = slot?.targetReps ?? 0;
+    if (targetReps < 1 || targetReps > 1000) {
       return { response: error(400, 'invalid_target_reps', 'Target reps must be from 1 to 1000.') };
     }
-    if (typeof targetWeight !== 'number' || targetWeight < 0 || targetWeight > 9999.99) {
+    const targetWeight = slot?.targetWeight ?? -1;
+    if (targetWeight < 0 || targetWeight > 9999.99) {
       return { response: error(400, 'invalid_target_weight', 'Target weight must be from 0 to 9999.99.') };
     }
-    if (weightUnit !== 'kg' && weightUnit !== 'lb') {
+    const weightUnit = weightUnitSchema.safeParse(slot?.weightUnit ?? '');
+    if (!weightUnit.success) {
       return { response: error(400, 'invalid_weight_unit', 'weightUnit must be "kg" or "lb".') };
     }
+    const restSeconds = slot?.restSeconds ?? null;
     if (restSeconds !== null && (restSeconds < 1 || restSeconds > 3600)) {
       return { response: error(400, 'invalid_rest', 'Rest must be from 1 to 3600 seconds, or left blank.') };
     }
-    if ((slot.note ?? '').trim().length > 500) {
+    const note = (slot?.note ?? '').trim();
+    if (note.length > 500) {
       return { response: error(400, 'invalid_note', 'Notes can be at most 500 characters.') };
     }
-    const substituteIds = slot.substituteIds ?? [];
+    const exerciseId = slot?.exerciseId ?? '';
+    const substituteIds = (slot?.substituteIds ?? []).map((id) => id ?? '');
     if (substituteIds.length > 10) {
       return { response: error(400, 'invalid_substitutes', 'An exercise can have at most 10 substitutes.') };
     }
-    if (substituteIds.includes(slot.exerciseId!)) {
+    if (substituteIds.includes(exerciseId)) {
       return { response: error(400, 'invalid_substitutes', "An exercise can't be its own substitute.") };
     }
     if (new Set(substituteIds).size !== substituteIds.length) {
       return { response: error(400, 'invalid_substitutes', 'Each substitute can be added once.') };
     }
+    const supersetGroup = slot?.supersetGroup ?? null;
     if (supersetGroup !== null) {
       if (supersetGroup < 1) {
         return { response: error(400, 'invalid_superset', 'supersetGroup must be a positive number, or null.') };
@@ -814,6 +839,17 @@ function plannedRoutine(account: FakeAccount, body: { name?: string; slots?: Slo
       if (!groupSizes.has(supersetGroup)) groupOrder.push(supersetGroup);
       groupSizes.set(supersetGroup, (groupSizes.get(supersetGroup) ?? 0) + 1);
     }
+    slots.push({
+      exerciseId,
+      targetSets,
+      targetReps,
+      targetWeight,
+      weightUnit: weightUnit.data,
+      restSeconds,
+      note,
+      supersetGroup,
+      substituteIds,
+    });
   }
   if ([...groupSizes.values()].some((size) => size < 2)) {
     return { response: error(400, 'invalid_superset', 'A superset needs at least two exercises.') };
@@ -822,8 +858,7 @@ function plannedRoutine(account: FakeAccount, body: { name?: string; slots?: Slo
   if (
     slots.some(
       (slot) =>
-        !visibleExercise(account, slot.exerciseId) ||
-        (slot.substituteIds ?? []).some((id) => !visibleExercise(account, id)),
+        !visibleExercise(account, slot.exerciseId) || slot.substituteIds.some((id) => !visibleExercise(account, id)),
     )
   ) {
     return { response: error(404, 'exercise_not_found', 'Exercise not found.') };
@@ -831,16 +866,9 @@ function plannedRoutine(account: FakeAccount, body: { name?: string; slots?: Slo
   return {
     name,
     slots: slots.map((slot): FakeSlot => ({
+      ...slot,
       id: `slot-${nextId++}`,
-      exerciseId: slot.exerciseId!,
-      targetSets: slot.targetSets!,
-      targetReps: slot.targetReps!,
-      targetWeight: slot.targetWeight!,
-      weightUnit: slot.weightUnit!,
-      restSeconds: slot.restSeconds ?? null,
-      note: (slot.note ?? '').trim(),
-      supersetGroup: slot.supersetGroup == null ? null : groupOrder.indexOf(slot.supersetGroup) + 1,
-      substituteIds: [...(slot.substituteIds ?? [])],
+      supersetGroup: slot.supersetGroup === null ? null : groupOrder.indexOf(slot.supersetGroup) + 1,
     })),
   };
 }
@@ -934,7 +962,7 @@ const handlers = [
   http.post('*/workouts/sessions', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ routineId?: string | null; timeZone?: string | null }>(request, startSessionSchema);
+    const read = await readBody(request, startSessionSchema);
     if ('response' in read) return read.response;
     const { routineId, timeZone } = read.body;
     const routine = routineId == null ? null : routines.find((r) => r.id === routineId && r.ownerId === account.id);
@@ -997,10 +1025,10 @@ const handlers = [
   http.patch('*/workouts/sessions/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ name?: string }>(request, renameSessionSchema);
+    const read = await readBody(request, renameSessionSchema);
     if ('response' in read) return read.response;
     const { name } = read.body;
-    if (name === undefined) return error(400, 'missing_name', 'Send the name as "name"; an empty one clears it.');
+    if (name == null) return error(400, 'missing_name', 'Send the name as "name"; an empty one clears it.');
     const trimmed = name.trim();
     if ([...trimmed].length > 60) return error(400, 'name_too_long', 'Names can be at most 60 characters.');
     const session = sessions.find((s) => s.id === params.id && s.ownerId === account.id);
@@ -1102,15 +1130,15 @@ const handlers = [
   http.post('*/workouts/sessions/:id/exercises', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ exerciseId: string }>(request, addExerciseSchema);
+    const read = await readBody(request, addExerciseSchema);
     if ('response' in read) return read.response;
-    const { exerciseId } = read.body;
-    if (!visibleExercise(account, exerciseId)) return error(404, 'exercise_not_found', 'Exercise not found.');
+    const exercise = visibleExercise(account, read.body.exerciseId ?? '');
+    if (!exercise) return error(404, 'exercise_not_found', 'Exercise not found.');
     const { session, response } = sessionInProgress(account, params.id);
     if (!session) return response;
     session.exercises.push({
       id: `session-exercise-${nextId++}`,
-      exerciseId,
+      exerciseId: exercise.id,
       plannedExerciseId: null,
       substituteIds: [],
       note: '',
@@ -1124,7 +1152,7 @@ const handlers = [
   http.patch('*/workouts/sessions/:id/exercises/:sessionExerciseId', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ note?: string; exerciseId?: string }>(request, changeExerciseSchema);
+    const read = await readBody(request, changeExerciseSchema);
     if ('response' in read) return read.response;
     const { note, exerciseId } = read.body;
     if (typeof note !== 'string' && typeof exerciseId !== 'string') {
@@ -1166,40 +1194,31 @@ const handlers = [
   http.post('*/workouts/sessions/:id/exercises/:sessionExerciseId/sets', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<SetBody>(request, saveSetSchema);
+    const read = await readBody(request, saveSetSchema);
     if ('response' in read) return read.response;
-    const body = read.body;
-    const invalid = invalidSet(body);
-    if (invalid) return invalid;
+    const valid = validSet(read.body);
+    if ('response' in valid) return valid.response;
     const { session, response } = sessionInProgress(account, params.id);
     if (!session) return response;
     const sessionExercise = session.exercises.find((e) => e.id === params.sessionExerciseId);
     if (!sessionExercise) return sessionExerciseNotFound();
-    const { weight, weightUnit, reps, rpe = null, note = '', type = 'normal' } = body as Required<SetBody>;
-    fakeApi.addSet(sessionExercise, weight, weightUnit, reps, note.trim(), rpe, type);
+    const { weight, weightUnit, reps, rpe, note, type } = valid.set;
+    fakeApi.addSet(sessionExercise, weight, weightUnit, reps, note, rpe, type);
     return HttpResponse.json(sessionJson(session), { status: 201 });
   }),
 
   http.patch('*/workouts/sessions/:id/sets/:setId', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<SetBody>(request, saveSetSchema);
+    const read = await readBody(request, saveSetSchema);
     if ('response' in read) return read.response;
-    const body = read.body;
-    const invalid = invalidSet(body);
-    if (invalid) return invalid;
+    const valid = validSet(read.body);
+    if ('response' in valid) return valid.response;
     const { session, response } = sessionInProgress(account, params.id);
     if (!session) return response;
     const set = session.exercises.flatMap((e) => e.sets).find((s) => s.id === params.setId);
     if (!set) return setNotFound();
-    Object.assign(set, {
-      weight: body.weight,
-      weightUnit: body.weightUnit,
-      reps: body.reps,
-      rpe: body.rpe ?? null,
-      note: (body.note ?? '').trim(),
-      type: body.type ?? 'normal',
-    });
+    Object.assign(set, valid.set);
     return HttpResponse.json(sessionJson(session));
   }),
 
@@ -1217,7 +1236,7 @@ const handlers = [
   http.post('*/workouts/sessions/:id/supersets', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ sessionExerciseIds?: string[] }>(request, createSupersetSchema);
+    const read = await readBody(request, createSupersetSchema);
     if ('response' in read) return read.response;
     const { sessionExerciseIds } = read.body;
     const ids = [...new Set(sessionExerciseIds ?? [])];
@@ -1271,7 +1290,7 @@ const handlers = [
   http.post('*/workouts/sessions/:id/routine', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ name?: string }>(request, saveAsRoutineSchema);
+    const read = await readBody(request, saveAsRoutineSchema);
     if ('response' in read) return read.response;
     const { name } = read.body;
     const session = sessions.find((s) => s.id === params.id && s.ownerId === account.id);
@@ -1322,7 +1341,7 @@ const handlers = [
   http.post('*/routines', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ name?: string; slots?: SlotBody[] }>(request, saveRoutineSchema);
+    const read = await readBody(request, saveRoutineSchema);
     if ('response' in read) return read.response;
     const planned = plannedRoutine(account, read.body);
     if ('response' in planned) return planned.response;
@@ -1341,7 +1360,7 @@ const handlers = [
   http.put('*/routines/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ name?: string; slots?: SlotBody[] }>(request, saveRoutineSchema);
+    const read = await readBody(request, saveRoutineSchema);
     if ('response' in read) return read.response;
     const planned = plannedRoutine(account, read.body);
     if ('response' in planned) return planned.response;
@@ -1362,9 +1381,11 @@ const handlers = [
   }),
 
   http.post('*/auth/signup', async ({ request }) => {
-    const read = await readBody<{ email: string; password: string }>(request, emailAndPasswordSchema);
+    const read = await readBody(request, emailAndPasswordSchema);
     if ('response' in read) return read.response;
-    const { email, password } = read.body;
+    // A null email or password reads as empty, as the real API does.
+    const email = read.body.email ?? '';
+    const password = read.body.password ?? '';
     if (!email.includes('@')) return error(400, 'invalid_email', 'Enter a valid email address.');
     if (password.length < 8) return error(400, 'invalid_password', 'Password must be 8 to 72 characters.');
     if (fakeApi.findAccount(email)) return error(409, 'email_taken', 'An account with this email already exists.');
@@ -1377,9 +1398,11 @@ const handlers = [
   }),
 
   http.post('*/auth/login', async ({ request }) => {
-    const read = await readBody<{ email: string; password: string }>(request, emailAndPasswordSchema);
+    const read = await readBody(request, emailAndPasswordSchema);
     if ('response' in read) return read.response;
-    const { email, password } = read.body;
+    // A null email or password reads as empty, as the real API does.
+    const email = read.body.email ?? '';
+    const password = read.body.password ?? '';
     const account = fakeApi.findAccount(email);
     if (!account || account.password !== password) {
       return error(401, 'invalid_credentials', 'Email or password is incorrect.');
@@ -1399,20 +1422,22 @@ const handlers = [
   http.patch('*/users/me', async ({ request }) => {
     const account = caller(request);
     if (!account) return error(401, 'unauthorized', 'Log in to continue.');
-    const read = await readBody<{ unitPreference?: unknown; name?: string }>(request, updateMeSchema);
+    const read = await readBody(request, updateMeSchema);
     if ('response' in read) return read.response;
-    const { unitPreference, name } = read.body;
-    if (name === undefined && unitPreference === undefined) {
+    // A null field counts as not sent, as the real API reads it.
+    const name = read.body.name ?? undefined;
+    if (name === undefined && read.body.unitPreference == null) {
       return error(400, 'nothing_to_update', 'Send "name", "unitPreference" or both.');
     }
-    if (unitPreference !== undefined && unitPreference !== 'kg' && unitPreference !== 'lb') {
+    const unitPreference = unitPreferenceSchema.optional().safeParse(read.body.unitPreference ?? undefined);
+    if (!unitPreference.success) {
       return error(400, 'invalid_unit_preference', 'unitPreference must be "kg" or "lb".');
     }
     const trimmed = name?.trim();
     if (trimmed !== undefined && [...trimmed].length > 50) {
       return error(400, 'name_too_long', 'Names must be 50 characters or fewer.');
     }
-    if (unitPreference !== undefined) account.unitPreference = unitPreference;
+    if (unitPreference.data !== undefined) account.unitPreference = unitPreference.data;
     if (trimmed !== undefined) account.name = trimmed || null;
     return HttpResponse.json(me(account));
   }),
@@ -1473,25 +1498,39 @@ const handlers = [
   http.post('*/exercises', async ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{
-      name?: string;
-      muscleGroup: MuscleGroup;
-      equipmentType: EquipmentType;
-      secondaryMuscles?: MuscleGroup[];
-      instructions?: string[];
-    }>(request, createExerciseSchema);
+    const read = await readBody(request, createExerciseSchema);
     if ('response' in read) return read.response;
-    const { name, muscleGroup, equipmentType, secondaryMuscles = [], instructions = [] } = read.body;
-    if (!name?.trim()) return error(400, 'invalid_name', 'Name must be 1 to 100 characters.');
-    if (secondaryMuscles.includes(muscleGroup) || new Set(secondaryMuscles).size !== secondaryMuscles.length) {
+    // A null field, or list item, reads as empty, as the real API does.
+    const name = (read.body.name ?? '').trim();
+    if (!name) return error(400, 'invalid_name', 'Name must be 1 to 100 characters.');
+    const muscleGroup = muscleGroupSchema.safeParse(read.body.muscleGroup ?? '');
+    if (!muscleGroup.success) {
+      return error(400, 'invalid_muscle_group', `muscleGroup must be one of: ${muscleGroupSchema.options.join(', ')}.`);
+    }
+    const secondaryMuscles = muscleGroupSchema
+      .array()
+      .safeParse((read.body.secondaryMuscles ?? []).map((m) => m ?? ''));
+    if (
+      !secondaryMuscles.success ||
+      secondaryMuscles.data.includes(muscleGroup.data) ||
+      new Set(secondaryMuscles.data).size !== secondaryMuscles.data.length
+    ) {
       return error(400, 'invalid_secondary_muscles', 'secondaryMuscles must be distinct, not including muscleGroup.');
     }
-    const steps = instructions.map((step) => step.trim());
+    const equipmentType = equipmentTypeSchema.safeParse(read.body.equipmentType ?? '');
+    if (!equipmentType.success) {
+      return error(
+        400,
+        'invalid_equipment_type',
+        `equipment type must be one of: ${equipmentTypeSchema.options.join(', ')}.`,
+      );
+    }
+    const steps = (read.body.instructions ?? []).map((step) => (step ?? '').trim());
     if (steps.length > 20 || steps.some((step) => step === '' || step.length > 500)) {
       return error(400, 'invalid_instructions', 'instructions must be at most 20 steps, each 1 to 500 characters.');
     }
-    const exercise = fakeApi.addCustomExercise(account.id, name.trim(), muscleGroup, equipmentType, {
-      secondaryMuscles,
+    const exercise = fakeApi.addCustomExercise(account.id, name, muscleGroup.data, equipmentType.data, {
+      secondaryMuscles: secondaryMuscles.data,
       instructions: steps,
     });
     return HttpResponse.json(exerciseJson(exercise), { status: 201 });
@@ -1553,10 +1592,10 @@ const handlers = [
   http.patch('*/posts/:id', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const read = await readBody<{ caption?: string }>(request, updatePostSchema);
+    const read = await readBody(request, updatePostSchema);
     if ('response' in read) return read.response;
     const { caption } = read.body;
-    if (caption === undefined) {
+    if (caption == null) {
       return error(400, 'missing_caption', 'Send the caption as "caption"; an empty one clears it.');
     }
     // Counted in characters, as the real API does, not UTF-16 units.
