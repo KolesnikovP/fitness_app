@@ -1,13 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { Account, AuthResponse } from '@fitness/contracts';
+import { type Account, type AuthResponse, emailSchema } from '@fitness/contracts';
 import bcrypt from 'bcryptjs';
 import { sql } from 'kysely';
 
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
-import { trimSpace } from '../common/utils/text';
 import type { Accounts } from './accounts';
-import { isEmailAddress } from './email';
 import { PROFILE_CREATOR, type ProfileCreator } from './profile-creator';
 import { Tokens } from './tokens';
 
@@ -34,8 +32,8 @@ export class AuthService implements Accounts {
 
   /** Creates an account and its Profile, and returns a token for it. */
   async signUp(rawEmail: string, password: string): Promise<AuthResponse> {
-    const email = trimSpace(rawEmail);
-    if (!isEmailAddress(email)) {
+    const email = rawEmail.trim();
+    if (!emailSchema.safeParse(email).success) {
       throw new ApiError(400, 'invalid_email', 'Enter a valid email address.');
     }
     // Go measured the password in bytes.
@@ -74,7 +72,7 @@ export class AuthService implements Accounts {
     const row = await this.db
       .selectFrom('accounts')
       .select(['id', 'email', 'password_hash'])
-      .where(sql<string>`lower(email)`, '=', sql<string>`lower(${trimSpace(email)})`)
+      .where(sql<string>`lower(email)`, '=', sql<string>`lower(${email.trim()})`)
       .executeTakeFirst();
     const matches = await bcrypt.compare(password, row?.password_hash ?? dummyHash);
     if (!row || !matches) {

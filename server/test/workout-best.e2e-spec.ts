@@ -41,6 +41,23 @@ describe('BestEstimated1RMs', () => {
     expect(await bests(token)).toEqual([`Bench Press 122.5kg 105kg×5 ${best}`, `Deadlift 154kg 140kg×3 ${deadlift}`]);
   });
 
+  test('sorts names alphabetically as a person reads them, whatever their case or accents', async () => {
+    const { token } = await signUp(app);
+    for (const name of ['Zercher Squat', 'écarté', 'curl', 'Éclair Press']) {
+      await w.createCustomExercise(token, name);
+      await w.logWorkout(token, name, [50, 'kg', 5]);
+    }
+    await w.logWorkout(token, 'Bench Press', [50, 'kg', 5]);
+
+    expect((await bests(token)).map((line) => line.split(' 58.3kg')[0])).toEqual([
+      'Bench Press',
+      'curl',
+      'écarté',
+      'Éclair Press',
+      'Zercher Squat',
+    ]);
+  });
+
   test("in the User's Unit preference", async () => {
     const { token } = await signUp(app);
     const id = await w.logWorkout(token, 'Bench Press', [105, 'kg', 5]);

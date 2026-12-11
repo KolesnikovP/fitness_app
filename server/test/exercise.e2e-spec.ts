@@ -231,10 +231,10 @@ describe('CreateCustomExercise, as Go answered', () => {
     expect([res.body.secondaryMuscles, res.body.instructions]).toEqual([[], []]);
   });
 
-  test('trims the name as Go did, U+0085 included', async () => {
+  test('trims the name, a byte-order mark included', async () => {
     const { token } = await signUp(app);
 
-    const res = await post(token, '/exercises', { ...thing, name: '\u0085' });
+    const res = await post(token, '/exercises', { ...thing, name: ' \uFEFF\t' });
 
     expect([res.status, errorCode(res)]).toEqual([400, 'invalid_name']);
   });

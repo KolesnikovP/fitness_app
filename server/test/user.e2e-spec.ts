@@ -132,12 +132,11 @@ describe('ProfileName', () => {
   });
 });
 
-// Not in user_test.go: Go's strings.TrimSpace, which takes U+0085 as space.
-test('a name of only U+0085 clears it, as Go trimmed it', async () => {
+test('a name of only space, a byte-order mark included, clears it', async () => {
   const local = uniqueLocalPart();
   const { token } = await signUpAs(local);
 
-  const res = await patchMe(token, { name: '\u0085' });
+  const res = await patchMe(token, { name: ' \uFEFF\t' });
 
   expect([res.status, res.body.name]).toEqual([200, local]);
 });

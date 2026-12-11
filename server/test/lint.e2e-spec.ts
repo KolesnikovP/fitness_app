@@ -139,22 +139,6 @@ test('from and using count only on a query, not on Buffer.from or Array.from', a
   expect(errors).toEqual([]);
 });
 
-const propertyErrors = (code: string, file: string) => errorsOf('no-restricted-properties', code, file);
-
-test.each([['s.trim()'], ['s.trimStart()'], ['s.trimEnd()']])(
-  'server code trims as Go did, with trimSpace, never %s',
-  async (code) => {
-    const errors = await propertyErrors(`const t = ${code};`, 'src/workout/name.ts');
-
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(/trimSpace/);
-  },
-);
-
-test('tests may trim as they like', async () => {
-  expect(await propertyErrors("const t = ' a '.trim();", 'test/workout.e2e-spec.ts')).toEqual([]);
-});
-
 test('a test sends a bearer token through authed() or send()', async () => {
   const errors = await syntaxErrors(
     "app.http.get('/users/me').set('Authorization', `Bearer ${token}`);",

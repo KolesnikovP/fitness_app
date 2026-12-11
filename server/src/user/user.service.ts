@@ -6,7 +6,7 @@ import { ACCOUNTS, type Accounts } from '../auth/accounts';
 import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
-import { charCount, trimSpace } from '../common/utils/text';
+import { charCount } from '../common/utils/text';
 import type { ImageType, Upload } from '../common/decorators/upload.decorator';
 
 /** The most characters a User's name has. */
@@ -44,7 +44,7 @@ export class UserService {
     // undefined leaves the name alone; null clears it.
     let name: string | null | undefined;
     if (nameSent !== undefined) {
-      name = trimSpace(nameSent) || null;
+      name = nameSent.trim() || null;
       if (name !== null && charCount(name) > MAX_NAME_CHARS) {
         throw new ApiError(400, 'name_too_long', `Names must be ${MAX_NAME_CHARS} characters or fewer.`);
       }

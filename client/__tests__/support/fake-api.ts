@@ -4,6 +4,7 @@ import {
   createExerciseSchema,
   createSupersetSchema,
   emailAndPasswordSchema,
+  emailSchema,
   equipmentTypeSchema,
   muscleGroupSchema,
   profileCountsQuerySchema,
@@ -1405,7 +1406,7 @@ const handlers = [
     const read = await readBody(request, emailAndPasswordSchema);
     if ('response' in read) return read.response;
     const { email, password } = credentials(read.body);
-    if (!email.includes('@')) return error(400, 'invalid_email', 'Enter a valid email address.');
+    if (!emailSchema.safeParse(email).success) return error(400, 'invalid_email', 'Enter a valid email address.');
     if (password.length < 8) return error(400, 'invalid_password', 'Password must be 8 to 72 characters.');
     if (fakeApi.findAccount(email)) return error(409, 'email_taken', 'An account with this email already exists.');
 

@@ -6,7 +6,7 @@ import { JwtService } from '@nestjs/jwt';
 
 import { startApp, TEST_JWT_SECRET, type TestApp } from './support/app';
 import { errorCode, signUp } from './support/accounts';
-import { uniqueEmail } from './support/unique-email';
+import { uniqueEmail, uniqueLocalPart } from './support/unique-email';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -49,6 +49,27 @@ describe('SignUp', () => {
       .send({ email: code === 'invalid_password' ? uniqueEmail() : email, password });
 
     expect([res.status, errorCode(res)]).toEqual([400, code]);
+  });
+
+  test.each([
+    ['a domain with no top-level part', (local: string) => `${local}@example`],
+    ['a display name', (local: string) => `Name <${local}@example.com>`],
+    ['two dots in a row', (local: string) => `${local}..x@example.com`],
+    ['an IP address for a domain', (local: string) => `${local}@[1.2.3.4]`],
+  ])('refuses an email with %s', async (_name, email) => {
+    const res = await app.http
+      .post('/auth/signup')
+      .send({ email: email(uniqueLocalPart()), password: 'correct-horse-battery' });
+
+    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_email']);
+  });
+
+  test('takes an email with a plus tag and a subdomain, and trims the space around it', async () => {
+    const email = `${uniqueLocalPart()}+tag@mail.example.co.uk`;
+
+    const res = await app.http.post('/auth/signup').send({ email: ` ${email}\n`, password: 'correct-horse-battery' });
+
+    expect([res.status, res.body.account?.email]).toEqual([201, email]);
   });
 });
 
