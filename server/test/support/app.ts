@@ -19,7 +19,11 @@ export interface TestApp {
 }
 
 export interface StartAppOptions {
-  /** Pins the server's Clock to this instant. Tokens still use the real time. */
+  /**
+   * Pins the server's Clock to this instant. Tokens still use the real time, and
+   * so do times the database stamps, such as a Session's startedAt (now() in
+   * its transaction).
+   */
   now?: Date;
   /** Extra controllers, for tests of src/common itself. */
   controllers?: Type[];

@@ -42,11 +42,3 @@ test('reads an escape that is not UTF-8 as U+FFFD, which finds nothing', async (
 
   expect([res.status, res.body.exercises]).toEqual([200, []]);
 });
-
-test('refuses counts with no timeZone as invalid_time_zone', async () => {
-  const { token } = await signUp(app);
-
-  const res = await send(app, 'get', '/users/me/counts', token);
-
-  expect([res.status, errorCode(res)]).toEqual([400, 'invalid_time_zone']);
-});

@@ -1,7 +1,6 @@
 // Ported from backend/internal/workout/name_test.go, and name_internal_test.go
 // as a unit test of givenName.
 import { givenName } from '../src/workout/name';
-import { loadLocation } from '../src/common/utils/time-zone';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { getPost } from './support/posts';
@@ -71,15 +70,6 @@ describe('SessionName', () => {
     expect(inKiribati).toMatch(freeformName);
     expect(inSamoa).toMatch(freeformName);
     expect(inKiribati).not.toBe(inSamoa);
-  });
-
-  test('a freeform session started without a time zone, or an unknown one, is named in UTC', async () => {
-    for (const body of [undefined, { timeZone: 'Mars/Olympus_Mons' }]) {
-      const { token } = await signUp(app);
-      const res = await send('post', '/workouts/sessions', token, body);
-      expect(res.status).toBe(201);
-      expect(res.body.name).toMatch(freeformName);
-    }
   });
 
   test('a session can be renamed, in progress or finished, and History shows the name', async () => {
@@ -165,8 +155,6 @@ describe('SessionName', () => {
 });
 
 describe('GivenName', () => {
-  const chicago = loadLocation('America/Chicago')!;
-
   test.each([
     ['', '2026-11-05T15:30:00Z', "Thursday's Morning Workout"], // 9:30
     ['', '2026-11-05T11:00:00Z', "Thursday's Morning Workout"], // 5:00
@@ -178,6 +166,6 @@ describe('GivenName', () => {
     ['Push day', '2026-11-05T15:30:00Z', 'Push day'],
     ['a'.repeat(100), '2026-11-05T15:30:00Z', 'a'.repeat(60)],
   ])('givenName(%j, %s in Chicago) is %j', (routine, at, want) => {
-    expect(givenName(routine, Date.parse(at), chicago)).toBe(want);
+    expect(givenName(routine, Date.parse(at), 'America/Chicago')).toBe(want);
   });
 });

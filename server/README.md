@@ -47,7 +47,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 - `src/common`: shared plumbing.
   - `clock.ts`: the `Clock`, which `common.module.ts` provides to every module. `configure-app.ts`: settings the API and the tests' app share.
   - `decorators/`: `@Public()`, `@AccountId()`, `@IdParam()`, the upload decorators `@AcceptsUpload()`, `@UploadedImage()` and `@UploadedMedia()`, and `@Immutable()`. `exceptions/`: `ApiError`, a Nest `HttpException` with a `code`. `filters/`: the filter that sends every error in the API's shape. `interceptors/`: `UploadInterceptor`, Nest's `FileInterceptor` with its errors in the API's codes, and `ImmutableInterceptor`, behind `@Immutable()`. `pipes/`: `ZodValidationPipe`, which validates a body or a query against a contracts schema.
-  - `utils/`: `text.ts`, which trims, counts and compares text as Go did, `stored-file.ts`, which returns a stored file as a `StreamableFile`, `uuid.ts`, which reads an id sent in a body, and `time-zone.ts`, Go's `time.LoadLocation` and wall clocks, through Intl.
+  - `utils/`: `text.ts`, which trims, counts and compares text as Go did, `stored-file.ts`, which returns a stored file as a `StreamableFile`, `uuid.ts`, which reads an id sent in a body, and `time-zone.ts`, which reads wall clocks in an IANA time zone, through Intl (UTC when the User's isn't known).
 - `test/`: e2e tests (`*.e2e-spec.ts`), which run the whole app through supertest against the test database, and `test/support` for their harness. Unit specs (`*.spec.ts`) sit beside their source in `src/`.
 - Request and response schemas live in `packages/contracts`, shared with the client.
 
@@ -76,7 +76,6 @@ The server still differs from Go in these ways. A port doesn't fix them, and a r
 - JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
 - A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
 - A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
-- A time zone name (`timeZone`) is looked up in Node's ICU, not Go's tz database, so the names taken follow ICU's version: some Go refused are taken (`US/Pacific-New`), and a name in another case is refused as in Go except for an alias (`us/eastern` is taken).
 
 Accepted, as Go's answer was a database error:
 

@@ -26,6 +26,10 @@ _Avoid_: Units, unit system, weight unit
 Whether the app is light, dark, or follows the phone's mode (System, the default). Unlike Unit preference it belongs to the device, not the Account: it is kept on the phone and applies before anyone signs in.
 _Avoid_: Dark mode (as the setting), appearance, color scheme (as the setting)
 
+**Time zone**:
+The IANA time zone the User is in, such as Europe/Berlin: the phone's, sent with each request that reads a wall clock (starting a Session, for its Session name, and reading Profile counts, for the Streak). Like Theme preference it belongs to the device: it isn't stored on the Profile. When none is sent, it's UTC, never the server's own.
+_Avoid_: Profile time zone, location, locale
+
 **Onboarding**:
 The steps a new User completes after signing up, before reaching the app. A User whose Unit preference is unset has not finished Onboarding.
 _Avoid_: Setup, first run, welcome flow
@@ -37,7 +41,7 @@ One workout a User logs, from start to finish. The word is reserved for this; be
 _Avoid_: Training session, workout log, login session
 
 **Session name**:
-What a Session is called, at most 60 characters. It's set when the Session starts, to its Routine's name, or for a freeform Session to the weekday and part of the day it started ("Thursday's Morning Workout"). After that it changes only when the User renames it; renaming a Session never renames its Routine, and a Routine renamed later doesn't rename its Sessions. Cleared, it goes back to the name it would have been given.
+What a Session is called, at most 60 characters. It's set when the Session starts, to its Routine's name, or for a freeform Session to the weekday and part of the day it started in the User's Time zone ("Thursday's Morning Workout"). After that it changes only when the User renames it; renaming a Session never renames its Routine, and a Routine renamed later doesn't rename its Sessions. Cleared, it goes back to the name it would have been given.
 _Avoid_: Title, workout name
 
 **In progress** / **Finished**:
@@ -195,5 +199,5 @@ The part of a User's Profile that shows their best Estimated 1RM, and its date, 
 _Avoid_: Records, PRs (for the list)
 
 **Streak**:
-How many weeks in a row, up to this one, the User has finished at least one Session, with weeks starting on Monday where the User is. Rest days never break it, and nor does this week before it's over: until the User finishes a Session this week, the Streak runs up to last week.
+How many weeks in a row, up to this one, the User has finished at least one Session, with weeks starting on Monday in the User's Time zone. Rest days never break it, and nor does this week before it's over: until the User finishes a Session this week, the Streak runs up to last week.
 _Avoid_: Day streak, run, chain
