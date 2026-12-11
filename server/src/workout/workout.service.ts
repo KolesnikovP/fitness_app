@@ -30,7 +30,7 @@ import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, compare, trimSpace } from '../common/utils/text';
-import { parseUuid } from '../common/utils/uuid';
+import { canonicalUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
 import { PROFILES, type Profiles } from '../user/profiles';
 import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
@@ -212,7 +212,7 @@ export class WorkoutService implements Sessions {
   async start(callerId: string, body: StartSession): Promise<Session> {
     let routine: Routine | undefined;
     if (body.routineId !== null && body.routineId !== undefined) {
-      const id = parseUuid(body.routineId);
+      const id = canonicalUuid(body.routineId);
       if (id === undefined) throw routineNotFound();
       routine = await this.routines.getRoutine(callerId, id);
       if (!routine) throw routineNotFound();
@@ -329,10 +329,8 @@ export class WorkoutService implements Sessions {
     return session;
   }
 
-  /** One of the caller's Sessions, with its stats once finished; session_not_found if it isn't a UUID or theirs. */
-  get(callerId: string, rawId: string): Promise<Session> {
-    const id = parseUuid(rawId);
-    if (id === undefined) throw sessionNotFound();
+  /** One of the caller's Sessions, with its stats once finished; session_not_found if it isn't theirs. */
+  get(callerId: string, id: string): Promise<Session> {
     return this.requireSession(callerId, id);
   }
 
@@ -341,7 +339,7 @@ export class WorkoutService implements Sessions {
    * name clears it, so the Session is called the name it was given. Its
    * Routine keeps its own name.
    */
-  async rename(callerId: string, rawId: string, body: RenameSession): Promise<Session> {
+  async rename(callerId: string, id: string, body: RenameSession): Promise<Session> {
     if (body.name === null || body.name === undefined) {
       throw invalid('missing_name', 'Send the name as "name"; an empty one clears it.');
     }
@@ -349,18 +347,16 @@ export class WorkoutService implements Sessions {
     if (charCount(name) > MAX_NAME_CHARS) {
       throw invalid('name_too_long', `Names can be at most ${MAX_NAME_CHARS} characters.`);
     }
-    const id = parseUuid(rawId);
-    if (id === undefined) throw sessionNotFound();
     if (!(await q.renameSession(this.db, name === '' ? null : name, id, callerId))) throw sessionNotFound();
     return this.requireSession(callerId, id);
   }
 
-  async addExercise(callerId: string, rawId: string, body: AddExercise): Promise<Session> {
-    const exerciseId = parseUuid(body.exerciseId ?? '');
+  async addExercise(callerId: string, id: string, body: AddExercise): Promise<Session> {
+    const exerciseId = canonicalUuid(body.exerciseId ?? '');
     if (exerciseId === undefined) throw exerciseNotFound();
     const names = await this.exercises.exerciseNames(callerId, [exerciseId]);
     if (!names.has(exerciseId)) throw exerciseNotFound();
-    return this.changeSession(callerId, rawId, (trx, sessionId) => q.addSessionExercise(trx, sessionId, exerciseId));
+    return this.changeSession(callerId, id, (trx, sessionId) => q.addSessionExercise(trx, sessionId, exerciseId));
   }
 
   /**
@@ -372,8 +368,8 @@ export class WorkoutService implements Sessions {
    */
   async changeExercise(
     callerId: string,
-    rawId: string,
-    rawSessionExerciseId: string,
+    id: string,
+    sessionExerciseId: string,
     body: ChangeExercise,
   ): Promise<Session> {
     const noteSent = body.note ?? undefined;
@@ -384,17 +380,15 @@ export class WorkoutService implements Sessions {
     const note = noteSent === undefined ? undefined : validNote(noteSent);
     let swapTo: string | undefined;
     if (exerciseIdSent !== undefined) {
-      swapTo = parseUuid(exerciseIdSent);
+      swapTo = canonicalUuid(exerciseIdSent);
       if (swapTo === undefined) throw invalidSwap();
     }
-    const sessionExerciseId = parseUuid(rawSessionExerciseId);
-    if (sessionExerciseId === undefined) throw sessionExerciseNotFound();
     if (swapTo !== undefined) {
       const names = await this.exercises.exerciseNames(callerId, [swapTo]);
       if (!names.has(swapTo)) throw invalidSwap();
     }
 
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.hasSessionExercise(trx, sessionExerciseId, sessionId))) throw sessionExerciseNotFound();
       if (swapTo !== undefined) await q.swapExercise(trx, sessionExerciseId, sessionId, swapTo);
       if (note !== undefined) await q.setSessionExerciseNote(trx, sessionExerciseId, sessionId, note);
@@ -406,54 +400,46 @@ export class WorkoutService implements Sessions {
    * in a Superset leaves it, and one left alone in that Superset is ungrouped
    * too, since a Superset needs two or more.
    */
-  removeExercise(callerId: string, rawId: string, rawSessionExerciseId: string): Promise<Session> {
-    const sessionExerciseId = parseUuid(rawSessionExerciseId);
-    if (sessionExerciseId === undefined) throw sessionExerciseNotFound();
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+  removeExercise(callerId: string, id: string, sessionExerciseId: string): Promise<Session> {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.deleteSessionExercise(trx, sessionExerciseId, sessionId))) throw sessionExerciseNotFound();
       await q.ungroupLoneSupersetMembers(trx, sessionId);
     });
   }
 
-  logSet(callerId: string, rawId: string, rawSessionExerciseId: string, body: SaveSet): Promise<Session> {
+  logSet(callerId: string, id: string, sessionExerciseId: string, body: SaveSet): Promise<Session> {
     const set = validSet(body);
-    const sessionExerciseId = parseUuid(rawSessionExerciseId);
-    if (sessionExerciseId === undefined) throw sessionExerciseNotFound();
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.logSet(trx, set, sessionExerciseId, sessionId))) throw sessionExerciseNotFound();
     });
   }
 
   /** Corrects a logged Set. It keeps its place and the Superset it was logged in. */
-  editSet(callerId: string, rawId: string, rawSetId: string, body: SaveSet): Promise<Session> {
+  editSet(callerId: string, id: string, setId: string, body: SaveSet): Promise<Session> {
     const set = validSet(body);
-    const setId = parseUuid(rawSetId);
-    if (setId === undefined) throw setNotFound();
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.updateSet(trx, set, setId, sessionId))) throw setNotFound();
     });
   }
 
   /** Deletes a logged Set from a Session in progress. */
-  deleteSet(callerId: string, rawId: string, rawSetId: string): Promise<Session> {
-    const setId = parseUuid(rawSetId);
-    if (setId === undefined) throw setNotFound();
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+  deleteSet(callerId: string, id: string, setId: string): Promise<Session> {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.deleteSet(trx, setId, sessionId))) throw setNotFound();
     });
   }
 
   /** Groups two or more of the Session's exercises, none already in a Superset, into a new Superset. */
-  createSuperset(callerId: string, rawId: string, body: CreateSuperset): Promise<Session> {
+  createSuperset(callerId: string, id: string, body: CreateSuperset): Promise<Session> {
     const ids: string[] = [];
     for (const raw of body.sessionExerciseIds ?? []) {
-      const id = parseUuid(raw ?? '');
-      if (id === undefined) throw sessionExerciseNotFound();
-      if (!ids.includes(id)) ids.push(id);
+      const sessionExerciseId = canonicalUuid(raw ?? '');
+      if (sessionExerciseId === undefined) throw sessionExerciseNotFound();
+      if (!ids.includes(sessionExerciseId)) ids.push(sessionExerciseId);
     }
     if (ids.length < 2) throw invalid('invalid_superset', 'A superset needs at least two different exercises.');
 
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       const found = await q.listSupersetsOf(trx, sessionId, ids);
       if (found.length !== ids.length) throw sessionExerciseNotFound();
       if (found.some((e) => e.superset_id !== null)) {
@@ -468,17 +454,15 @@ export class WorkoutService implements Sessions {
   }
 
   /** Takes the exercises of a Superset out of it. Sets already logged keep the Superset they were logged in. */
-  ungroupSuperset(callerId: string, rawId: string, rawSupersetId: string): Promise<Session> {
-    const supersetId = parseUuid(rawSupersetId);
-    if (supersetId === undefined) throw supersetNotFound();
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+  ungroupSuperset(callerId: string, id: string, supersetId: string): Promise<Session> {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if (!(await q.ungroupSuperset(trx, sessionId, supersetId))) throw supersetNotFound();
     });
   }
 
   /** Records the Session as done. One with no Sets can't be finished; the client offers to discard it instead. */
-  finish(callerId: string, rawId: string): Promise<Session> {
-    return this.changeSession(callerId, rawId, async (trx, sessionId) => {
+  finish(callerId: string, id: string): Promise<Session> {
+    return this.changeSession(callerId, id, async (trx, sessionId) => {
       if ((await q.countSessionSets(trx, sessionId)) === 0) {
         throw invalid('session_empty', 'Log at least one set before finishing.');
       }
@@ -487,14 +471,12 @@ export class WorkoutService implements Sessions {
   }
 
   /** Deletes a Session in progress. Finished Sessions are kept. */
-  async discard(callerId: string, rawId: string): Promise<void> {
-    await this.inSessionInProgress(callerId, rawId, (trx, sessionId) => q.deleteSession(trx, sessionId));
+  async discard(callerId: string, id: string): Promise<void> {
+    await this.inSessionInProgress(callerId, id, (trx, sessionId) => q.deleteSession(trx, sessionId));
   }
 
   /** Saves a finished Session as a new Routine, and returns the Routine as POST /routines does. */
-  async saveAsRoutine(callerId: string, rawId: string, body: SaveAsRoutine): Promise<Routine> {
-    const id = parseUuid(rawId);
-    if (id === undefined) throw sessionNotFound();
+  async saveAsRoutine(callerId: string, id: string, body: SaveAsRoutine): Promise<Routine> {
     const session = await this.requireSession(callerId, id);
     if (session.finishedAt === null) {
       throw new ApiError(409, 'session_not_finished', 'Finish the workout before saving it as a routine.');
@@ -531,8 +513,8 @@ export class WorkoutService implements Sessions {
   }
 
   /** The caller's current records for the Exercise. */
-  async exerciseRecords(callerId: string, rawExerciseId: string): Promise<ExerciseRecords> {
-    const { sets, unit } = await this.exerciseSets(callerId, rawExerciseId);
+  async exerciseRecords(callerId: string, id: string): Promise<ExerciseRecords> {
+    const { sets, unit } = await this.exerciseSets(callerId, id);
     return { bests: bestsOf(sets, unit), repRecords: repRecordsOf(sets, unit) };
   }
 
@@ -541,8 +523,8 @@ export class WorkoutService implements Sessions {
    * a Set of it, oldest first. Sets follow the Exercise they were done with
    * (ADR 0006).
    */
-  async exerciseProgress(callerId: string, rawExerciseId: string): Promise<ExerciseProgress> {
-    const { sets, unit } = await this.exerciseSets(callerId, rawExerciseId);
+  async exerciseProgress(callerId: string, id: string): Promise<ExerciseProgress> {
+    const { sets, unit } = await this.exerciseSets(callerId, id);
     // Only which Sessions set a record matters here, not each Set's tier.
     const { hits } = recordsBySession(sets);
     return {
@@ -598,12 +580,7 @@ export class WorkoutService implements Sessions {
    * they were done, and the caller's Unit preference; exercise_not_found if
    * the caller can't see the Exercise.
    */
-  private async exerciseSets(
-    callerId: string,
-    rawExerciseId: string,
-  ): Promise<{ sets: RecordSet[]; unit: WeightUnit }> {
-    const id = parseUuid(rawExerciseId);
-    if (id === undefined) throw exerciseNotFound();
+  private async exerciseSets(callerId: string, id: string): Promise<{ sets: RecordSet[]; unit: WeightUnit }> {
     const names = await this.exercises.exerciseNames(callerId, [id]);
     if (!names.has(id)) throw exerciseNotFound();
     const sets = await q.listFinishedSetsOfExercises(this.db, callerId, [id]);
@@ -622,27 +599,24 @@ export class WorkoutService implements Sessions {
   }
 
   /** Runs change on the caller's Session, as inSessionInProgress does, then returns the updated Session. */
-  private async changeSession(callerId: string, rawId: string, change: Change): Promise<Session> {
-    const id = await this.inSessionInProgress(callerId, rawId, change);
+  private async changeSession(callerId: string, id: string, change: Change): Promise<Session> {
+    await this.inSessionInProgress(callerId, id, change);
     return this.requireSession(callerId, id);
   }
 
   /**
    * Runs change inside a transaction holding the lock on the caller's
-   * Session rawId, and returns its id once committed. Throws
+   * Session id, and returns once committed. Throws
    * session_not_found if the caller has no such Session, and
    * session_finished if it's finished; an error change throws rolls it back.
    */
-  private async inSessionInProgress(callerId: string, rawId: string, change: Change): Promise<string> {
-    const id = parseUuid(rawId);
-    if (id === undefined) throw sessionNotFound();
+  private async inSessionInProgress(callerId: string, id: string, change: Change): Promise<void> {
     await this.db.transaction().execute(async (trx) => {
       const locked = await q.lockSession(trx, id, callerId);
       if (!locked) throw sessionNotFound();
       if (locked.finished_at !== null) throw new ApiError(409, 'session_finished', 'This workout is already finished.');
       await change(trx, id);
     });
-    return id;
   }
 
   /** The caller's Session id; session_not_found if they have no such Session. */

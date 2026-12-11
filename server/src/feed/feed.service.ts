@@ -4,7 +4,6 @@ import type { Post, PostList, Session, UpdatePost } from '@fitness/contracts';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount } from '../common/utils/text';
-import { parseUuid } from '../common/utils/uuid';
 import { SESSIONS, type Sessions } from '../workout/sessions';
 import * as q from './queries';
 
@@ -46,12 +45,12 @@ export class FeedService {
   }
 
   /** One of the caller's Posts. */
-  async get(callerId: string, rawId: string): Promise<Post> {
-    return this.postOf(await this.loadSession(callerId, rawId));
+  async get(callerId: string, id: string): Promise<Post> {
+    return this.postOf(await this.loadSession(callerId, id));
   }
 
   /** Sets the caption of one of the caller's Posts; an empty caption clears it. */
-  async update(callerId: string, rawId: string, body: UpdatePost): Promise<Post> {
+  async update(callerId: string, id: string, body: UpdatePost): Promise<Post> {
     if (body.caption === null || body.caption === undefined) {
       throw new ApiError(400, 'missing_caption', 'Send the caption as "caption"; an empty one clears it.');
     }
@@ -59,7 +58,7 @@ export class FeedService {
     if (charCount(caption) > MAX_CAPTION_CHARS) {
       throw new ApiError(400, 'caption_too_long', 'Captions must be 2,200 characters or fewer.');
     }
-    const session = await this.loadSession(callerId, rawId);
+    const session = await this.loadSession(callerId, id);
     await q.upsertCaption(this.db, { sessionId: session.id, accountId: callerId, caption });
     return this.postOf(session);
   }
@@ -68,8 +67,8 @@ export class FeedService {
    * Sets the Progress photo of one of the caller's Posts, replacing any
    * earlier one. readPhoto reads it, once the Post is found.
    */
-  async setPhoto(callerId: string, rawId: string, readPhoto: () => Promise<Photo>): Promise<Post> {
-    const session = await this.loadSession(callerId, rawId);
+  async setPhoto(callerId: string, id: string, readPhoto: () => Promise<Photo>): Promise<Post> {
+    const session = await this.loadSession(callerId, id);
     const { contentType, data } = await readPhoto();
     await this.db.transaction().execute(async (trx) => {
       await q.ensurePost(trx, { sessionId: session.id, accountId: callerId });
@@ -79,24 +78,22 @@ export class FeedService {
   }
 
   /** Removes the Progress photo of one of the caller's Posts, if it has one. */
-  async removePhoto(callerId: string, rawId: string): Promise<Post> {
-    const session = await this.loadSession(callerId, rawId);
+  async removePhoto(callerId: string, id: string): Promise<Post> {
+    const session = await this.loadSession(callerId, id);
     await q.deletePhoto(this.db, session.id);
     return this.postOf(session);
   }
 
   /** The Progress photo of one of the caller's Posts. */
-  async photo(callerId: string, rawId: string): Promise<Photo> {
-    const session = await this.loadSession(callerId, rawId);
+  async photo(callerId: string, id: string): Promise<Photo> {
+    const session = await this.loadSession(callerId, id);
     const photo = await q.getPhoto(this.db, session.id);
     if (!photo) throw new ApiError(404, 'photo_not_found', 'This post has no photo.');
     return { contentType: photo.content_type, data: photo.data };
   }
 
-  /** The caller's finished Session rawId, the one the Post is of; post_not_found if there's no such Post. */
-  private async loadSession(callerId: string, rawId: string): Promise<Session> {
-    const id = parseUuid(rawId);
-    if (id === undefined) throw postNotFound();
+  /** The caller's finished Session id, the one the Post is of; post_not_found if there's no such Post. */
+  private async loadSession(callerId: string, id: string): Promise<Session> {
     const session = await this.sessions.finishedSession(callerId, id);
     if (!session) throw postNotFound();
     return session;

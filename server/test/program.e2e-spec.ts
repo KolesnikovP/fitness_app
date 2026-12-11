@@ -375,17 +375,6 @@ describe('RoutineBodies', () => {
     expect([res.status, errorCode(res)]).toEqual([404, 'exercise_not_found']);
   });
 
-  test.each(['get', 'put', 'delete'] as const)(
-    'answers %s of a path id that is not a UUID with routine_not_found',
-    async (method) => {
-      const { token } = await signUp(app);
-
-      const res = await send(method, token, '/routines/nope', method === 'put' ? { name: 'R', slots: [] } : undefined);
-
-      expect([res.status, errorCode(res)]).toEqual([404, 'routine_not_found']);
-    },
-  );
-
   test('moves updatedAt on an edit', async () => {
     const { token } = await signUp(app);
     const id = await createRoutine(token, 'Push day', 'Bench Press');

@@ -153,13 +153,3 @@ test.each([['s.trim()'], ['s.trimStart()'], ['s.trimEnd()']])(
 test('tests may trim as they like', async () => {
   expect(await propertyErrors("const t = ' a '.trim();", 'test/workout.e2e-spec.ts')).toEqual([]);
 });
-
-test('server code reads a query parameter with queryValue, never @Query()', async () => {
-  const errors = await importErrors(
-    "import { Controller, Query } from '@nestjs/common';",
-    'src/workout/workout.controller.ts',
-  );
-
-  expect(errors).toHaveLength(1);
-  expect(errors[0]).toMatch(/queryValue/);
-});

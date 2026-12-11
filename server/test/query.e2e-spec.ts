@@ -1,35 +1,35 @@
-import type { Request } from 'express';
+import { errorCode, signUp } from './support/accounts';
+import { startApp, type TestApp } from './support/app';
 
-import { queryValue } from '../src/common/utils/query';
+let app: TestApp;
+beforeAll(async () => {
+  app = await startApp();
+});
+afterAll(() => app.close());
 
-const at = (originalUrl: string) => ({ originalUrl }) as Request;
+const FROM = encodeURIComponent('2026-01-05T00:00:00Z');
+const TO = encodeURIComponent('2026-01-12T00:00:00Z');
 
-// Go's r.URL.Query().Get, as net/url's parseQuery (go1.26) reads a query.
+// A parameter is one value: sent twice, it isn't one.
 test.each([
-  ['/x?q=a', 'a'],
-  ['/x?q=a&q=b', 'a'],
-  ['/x', ''],
-  ['/x?q=', ''],
-  ['/x?q', ''],
-  ['/x?q=a+b%20c', 'a b c'],
-  ['/x?q=50%25', '50%'],
-  ['/x?q[]=a', ''],
-  ['/x?%71=a', 'a'],
-  ['/x?q=caf%C3%A9', 'café'],
-  // A pair with a bad escape is dropped, as is one with a semicolon.
-  ['/x?q=%zz', ''],
-  ['/x?q=%zz&q=b', 'b'],
-  ['/x?q=a;b', ''],
-  ['/x?q=a;b&q=c', 'c'],
-  ['/x?q=a%3Bb', 'a;b'],
-  // Past 10,000 parameters Go read none.
-  [`/x?q=a${'&'.repeat(10_000)}`, ''],
-  [`/x?q=a${'&'.repeat(9_999)}`, 'a'],
-])('reads %s as %j', (url, want) => {
-  expect(queryValue(at(url), 'q')).toBe(want);
+  ['/exercises?q=a&q=b'],
+  ['/exercises?equipmentType=cable&equipmentType=cable'],
+  [`/workouts/totals?from=${FROM}&from=${FROM}&to=${TO}`],
+  [`/workouts/totals?from=${FROM}&to=${TO}&to=${TO}`],
+  ['/users/me/counts?timeZone=UTC&timeZone=UTC'],
+])('GET %s is validation_failed', async (path) => {
+  const { token } = await signUp(app);
+
+  const res = await app.http.get(path).set('Authorization', `Bearer ${token}`);
+
+  expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
 });
 
-// A known difference from Go, which passed the raw byte on (server/README.md).
-test('reads an escape that is not UTF-8 as U+FFFD', () => {
-  expect(queryValue(at('/x?q=%FF'), 'q')).toBe('�');
+test('ignores a parameter the route does not read', async () => {
+  const { token } = await signUp(app);
+
+  const res = await app.http.get('/exercises?q=bench%20press&page=2').set('Authorization', `Bearer ${token}`);
+
+  expect(res.status).toBe(200);
+  expect(res.body.exercises.map((e: { name: string }) => e.name)).toContain('Bench Press');
 });

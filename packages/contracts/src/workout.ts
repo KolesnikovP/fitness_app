@@ -193,6 +193,18 @@ export const muscleGroupCountSchema = z.strictObject({
 
 export type MuscleGroupCount = z.infer<typeof muscleGroupCountSchema>;
 
+/**
+ * The query of GET /workouts/totals: the Sessions finished from from up to
+ * (not including) to, both RFC 3339. One left out reads as empty, which the
+ * server refuses as invalid_range.
+ */
+export const totalsQuerySchema = z.object({
+  from: z.string().default(''),
+  to: z.string().default(''),
+});
+
+export type TotalsQuery = z.infer<typeof totalsQuerySchema>;
+
 /** The reply to GET /workouts/totals: the stats of the Sessions finished in a time range. */
 export const totalsSchema = z.strictObject({
   sessionCount: z.number().int(),

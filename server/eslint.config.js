@@ -30,24 +30,6 @@ module.exports = tseslint.config(
   {
     files: ['src/**/*.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              regex: '^@nestjs/common$',
-              importNames: ['Query'],
-              message:
-                "Read a query parameter with queryValue (src/common/utils/query.ts), as Go's r.URL.Query().Get did: Express turns a repeated one into an array.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['src/**/*.ts'],
-    rules: {
       'no-restricted-properties': [
         'error',
         { property: 'trim', message: trimsAsGo },

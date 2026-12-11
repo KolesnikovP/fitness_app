@@ -1,12 +1,19 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
-import { type CreateExercise, createExerciseSchema, type Exercise, type ExerciseList } from '@fitness/contracts';
+import { Body, Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  type CreateExercise,
+  createExerciseSchema,
+  type Exercise,
+  type ExerciseList,
+  type ExerciseListQuery,
+  exerciseListQuerySchema,
+} from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
+import { IdParam } from '../common/decorators/id-param.decorator';
 import { sendImmutable } from '../common/utils/send-immutable';
 import { readUploadedFile } from '../common/utils/upload';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
-import { queryValue } from '../common/utils/query';
 import { ExerciseService, type MediaKind } from './exercise.service';
 
 /** Ported from backend/internal/exercise/exercise.go and media.go. */
@@ -16,13 +23,11 @@ export class ExerciseController {
 
   /** The library; ?q= searches names, ?muscleGroup= and ?equipmentType= filter it. */
   @Get()
-  async list(@AccountId() callerId: string, @Req() req: Request): Promise<ExerciseList> {
-    const exercises = await this.exercises.list(callerId, {
-      q: queryValue(req, 'q'),
-      muscleGroup: queryValue(req, 'muscleGroup'),
-      equipmentType: queryValue(req, 'equipmentType'),
-    });
-    return { exercises };
+  async list(
+    @AccountId() callerId: string,
+    @Query(new ZodValidationPipe(exerciseListQuerySchema)) query: ExerciseListQuery,
+  ): Promise<ExerciseList> {
+    return { exercises: await this.exercises.list(callerId, query) };
   }
 
   /** A Custom exercise of the caller's own. */
@@ -37,24 +42,24 @@ export class ExerciseController {
 
   /** An exercise the caller may see: Canonical, or one of their own. */
   @Get(':id')
-  get(@AccountId() callerId: string, @Param('id') id: string): Promise<Exercise> {
+  get(@AccountId() callerId: string, @IdParam('id') id: string): Promise<Exercise> {
     return this.exercises.get(callerId, id);
   }
 
   /** Sets the image or animated demo of the caller's own Custom exercise. The file is the "file" field of a multipart form. */
   @Post(':id/media')
   @HttpCode(200)
-  setMedia(@AccountId() callerId: string, @Param('id') id: string, @Req() req: Request): Promise<Exercise> {
+  setMedia(@AccountId() callerId: string, @IdParam('id') id: string, @Req() req: Request): Promise<Exercise> {
     return this.exercises.setMedia(callerId, id, () => readUploadedFile(req));
   }
 
   @Get(':id/image')
-  image(@AccountId() callerId: string, @Param('id') id: string, @Res() res: Response): Promise<void> {
+  image(@AccountId() callerId: string, @IdParam('id') id: string, @Res() res: Response): Promise<void> {
     return this.sendMedia(callerId, id, 'image', res);
   }
 
   @Get(':id/animated_demo')
-  animatedDemo(@AccountId() callerId: string, @Param('id') id: string, @Res() res: Response): Promise<void> {
+  animatedDemo(@AccountId() callerId: string, @IdParam('id') id: string, @Res() res: Response): Promise<void> {
     return this.sendMedia(callerId, id, 'animated_demo', res);
   }
 
