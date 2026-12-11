@@ -17,6 +17,7 @@ import {
   updatePostSchema,
   validationMessage,
   weightUnitSchema,
+  type EmailAndPassword,
   type SaveRoutine,
   type SaveSet,
 } from '@fitness/contracts';
@@ -409,6 +410,11 @@ async function readBody<S extends z.ZodType>(
   return { body: result.data };
 }
 
+/** The email and password sent, a null one read as empty, as the real API reads it. */
+function credentials(body: EmailAndPassword) {
+  return { email: body.email ?? '', password: body.password ?? '' };
+}
+
 function caller(request: Request) {
   const header = request.headers.get('Authorization');
   fakeApi.authHeaders.push(header);
@@ -733,12 +739,6 @@ function setNotFound() {
  * instead. A null field counts as left out, and a blank type is a normal Set.
  */
 function validSet(body: SaveSet) {
-  const type = setTypeSchema.safeParse(body.type || 'normal');
-  if (!type.success) {
-    return {
-      response: error(400, 'invalid_set_type', 'type must be "normal", "warmup", "failure" or "drop", or left blank.'),
-    };
-  }
   const weight = body.weight ?? null;
   if (weight === null || weight < 0 || weight > 9999.99) {
     return { response: error(400, 'invalid_weight', 'Weight must be from 0 to 9999.99.') };
@@ -754,6 +754,12 @@ function validSet(body: SaveSet) {
   const rpe = body.rpe ?? null;
   if (rpe !== null && (rpe < 1 || rpe > 10 || !Number.isInteger(rpe * 2))) {
     return { response: error(400, 'invalid_rpe', 'RPE must be from 1 to 10 in half steps, or left blank.') };
+  }
+  const type = setTypeSchema.safeParse(body.type || 'normal');
+  if (!type.success) {
+    return {
+      response: error(400, 'invalid_set_type', 'type must be "normal", "warmup", "failure" or "drop", or left blank.'),
+    };
   }
   const note = (body.note ?? '').trim();
   if (note.length > 500) return { response: error(400, 'invalid_note', 'Notes can be at most 500 characters.') };
@@ -785,43 +791,49 @@ function routineNotFound() {
  * counts as left out.
  */
 function plannedRoutine(account: FakeAccount, body: SaveRoutine) {
+  const sentSlots = (body.slots ?? []).map((slot) => slot ?? {});
+  // The real API reads every id before anything else, and a null one is no Exercise.
+  if (sentSlots.some((slot) => slot.exerciseId == null || (slot.substituteIds ?? []).includes(null))) {
+    return { response: error(404, 'exercise_not_found', 'Exercise not found.') };
+  }
   const name = (body.name ?? '').trim();
   if (name.length < 1 || name.length > 100) {
     return { response: error(400, 'invalid_name', 'Name must be 1 to 100 characters.') };
   }
-  const sent = body.slots ?? [];
-  if (sent.length === 0) return { response: error(400, 'invalid_slots', 'Add at least one exercise.') };
-  if (sent.length > 50) return { response: error(400, 'invalid_slots', 'A routine can have at most 50 exercises.') };
+  if (sentSlots.length === 0) return { response: error(400, 'invalid_slots', 'Add at least one exercise.') };
+  if (sentSlots.length > 50) {
+    return { response: error(400, 'invalid_slots', 'A routine can have at most 50 exercises.') };
+  }
   const slots: Omit<FakeSlot, 'id'>[] = [];
   const groupOrder: number[] = [];
   const groupSizes = new Map<number, number>();
-  for (const slot of sent) {
-    const targetSets = slot?.targetSets ?? 0;
+  for (const slot of sentSlots) {
+    const targetSets = slot.targetSets ?? 0;
     if (targetSets < 1 || targetSets > 20) {
       return { response: error(400, 'invalid_target_sets', 'Target sets must be from 1 to 20.') };
     }
-    const targetReps = slot?.targetReps ?? 0;
+    const targetReps = slot.targetReps ?? 0;
     if (targetReps < 1 || targetReps > 1000) {
       return { response: error(400, 'invalid_target_reps', 'Target reps must be from 1 to 1000.') };
     }
-    const targetWeight = slot?.targetWeight ?? -1;
-    if (targetWeight < 0 || targetWeight > 9999.99) {
+    const targetWeight = slot.targetWeight ?? null;
+    if (targetWeight === null || targetWeight < 0 || targetWeight > 9999.99) {
       return { response: error(400, 'invalid_target_weight', 'Target weight must be from 0 to 9999.99.') };
     }
-    const weightUnit = weightUnitSchema.safeParse(slot?.weightUnit ?? '');
+    const weightUnit = weightUnitSchema.safeParse(slot.weightUnit ?? '');
     if (!weightUnit.success) {
       return { response: error(400, 'invalid_weight_unit', 'weightUnit must be "kg" or "lb".') };
     }
-    const restSeconds = slot?.restSeconds ?? null;
+    const restSeconds = slot.restSeconds ?? null;
     if (restSeconds !== null && (restSeconds < 1 || restSeconds > 3600)) {
       return { response: error(400, 'invalid_rest', 'Rest must be from 1 to 3600 seconds, or left blank.') };
     }
-    const note = (slot?.note ?? '').trim();
+    const note = (slot.note ?? '').trim();
     if (note.length > 500) {
       return { response: error(400, 'invalid_note', 'Notes can be at most 500 characters.') };
     }
-    const exerciseId = slot?.exerciseId ?? '';
-    const substituteIds = (slot?.substituteIds ?? []).map((id) => id ?? '');
+    const exerciseId = slot.exerciseId ?? '';
+    const substituteIds = (slot.substituteIds ?? []).map((id) => id ?? '');
     if (substituteIds.length > 10) {
       return { response: error(400, 'invalid_substitutes', 'An exercise can have at most 10 substitutes.') };
     }
@@ -831,7 +843,7 @@ function plannedRoutine(account: FakeAccount, body: SaveRoutine) {
     if (new Set(substituteIds).size !== substituteIds.length) {
       return { response: error(400, 'invalid_substitutes', 'Each substitute can be added once.') };
     }
-    const supersetGroup = slot?.supersetGroup ?? null;
+    const supersetGroup = slot.supersetGroup ?? null;
     if (supersetGroup !== null) {
       if (supersetGroup < 1) {
         return { response: error(400, 'invalid_superset', 'supersetGroup must be a positive number, or null.') };
@@ -1238,8 +1250,9 @@ const handlers = [
     if (!account) return unauthorized();
     const read = await readBody(request, createSupersetSchema);
     if ('response' in read) return read.response;
-    const { sessionExerciseIds } = read.body;
-    const ids = [...new Set(sessionExerciseIds ?? [])];
+    const sent = read.body.sessionExerciseIds ?? [];
+    if (sent.includes(null)) return sessionExerciseNotFound();
+    const ids = [...new Set(sent)];
     if (ids.length < 2) {
       return error(400, 'invalid_superset', 'A superset needs at least two different exercises.');
     }
@@ -1383,9 +1396,7 @@ const handlers = [
   http.post('*/auth/signup', async ({ request }) => {
     const read = await readBody(request, emailAndPasswordSchema);
     if ('response' in read) return read.response;
-    // A null email or password reads as empty, as the real API does.
-    const email = read.body.email ?? '';
-    const password = read.body.password ?? '';
+    const { email, password } = credentials(read.body);
     if (!email.includes('@')) return error(400, 'invalid_email', 'Enter a valid email address.');
     if (password.length < 8) return error(400, 'invalid_password', 'Password must be 8 to 72 characters.');
     if (fakeApi.findAccount(email)) return error(409, 'email_taken', 'An account with this email already exists.');
@@ -1400,9 +1411,7 @@ const handlers = [
   http.post('*/auth/login', async ({ request }) => {
     const read = await readBody(request, emailAndPasswordSchema);
     if ('response' in read) return read.response;
-    // A null email or password reads as empty, as the real API does.
-    const email = read.body.email ?? '';
-    const password = read.body.password ?? '';
+    const { email, password } = credentials(read.body);
     const account = fakeApi.findAccount(email);
     if (!account || account.password !== password) {
       return error(401, 'invalid_credentials', 'Email or password is incorrect.');
@@ -1515,7 +1524,11 @@ const handlers = [
       secondaryMuscles.data.includes(muscleGroup.data) ||
       new Set(secondaryMuscles.data).size !== secondaryMuscles.data.length
     ) {
-      return error(400, 'invalid_secondary_muscles', 'secondaryMuscles must be distinct, not including muscleGroup.');
+      return error(
+        400,
+        'invalid_secondary_muscles',
+        `secondaryMuscles must be distinct values from: ${muscleGroupSchema.options.join(', ')}, not including muscleGroup.`,
+      );
     }
     const equipmentType = equipmentTypeSchema.safeParse(read.body.equipmentType ?? '');
     if (!equipmentType.success) {
