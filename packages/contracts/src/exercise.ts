@@ -63,6 +63,19 @@ export const exerciseListSchema = z.strictObject({
 export type ExerciseList = z.infer<typeof exerciseListSchema>;
 
 /**
+ * The query of GET /exercises: q searches names, muscleGroup and
+ * equipmentType filter the library. One left out reads as empty, which
+ * doesn't search or filter. Other parameters are ignored.
+ */
+export const exerciseListQuerySchema = z.object({
+  q: z.string().default(''),
+  muscleGroup: z.string().default(''),
+  equipmentType: z.string().default(''),
+});
+
+export type ExerciseListQuery = z.infer<typeof exerciseListQuerySchema>;
+
+/**
  * The body of POST /exercises. Any field may be left out or null, which the
  * server reads as empty, as Go did, and so may an item of either list. The
  * rules about values (a name of 1 to 100 characters, a known Muscle group and

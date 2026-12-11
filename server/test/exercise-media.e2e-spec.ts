@@ -5,6 +5,7 @@ import { canonicalExercise, createExercise } from './support/exercises';
 import { gif } from './support/gif';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
+import { authed } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -16,10 +17,7 @@ const RED: [number, number, number, number] = [255, 0, 0, 255];
 
 /** POSTs data as the "file" field of a multipart form. */
 function upload(token: string, exerciseId: string, data: Buffer) {
-  return app.http
-    .post(`/exercises/${exerciseId}/media`)
-    .set('Authorization', `Bearer ${token}`)
-    .attach('file', data, 'upload');
+  return authed(app, 'post', `/exercises/${exerciseId}/media`, token).attach('file', data, 'upload');
 }
 
 describe('ExerciseMedia', () => {
@@ -57,7 +55,7 @@ describe('ExerciseMedia', () => {
     expect([served.status, served.contentType]).toEqual([200, 'image/gif']);
     expect(served.data.equals(anim)).toBe(true);
 
-    const detail = await app.http.get(`/exercises/${id}`).set('Authorization', `Bearer ${token}`);
+    const detail = await authed(app, 'get', `/exercises/${id}`, token);
     expect(detail.body.animatedDemoUrl).toBe(url);
   });
 
@@ -121,7 +119,7 @@ describe('ExerciseMedia, as Go sent it', () => {
     const { token } = await signUp(app);
     const { id } = await createExercise(app, token, 'Bare Demo', 'abs', 'other');
 
-    const res = await app.http.get(`/exercises/${id}/animated_demo`).set('Authorization', `Bearer ${token}`);
+    const res = await authed(app, 'get', `/exercises/${id}/animated_demo`, token);
 
     expect([res.status, res.body]).toEqual([
       404,
@@ -132,9 +130,7 @@ describe('ExerciseMedia, as Go sent it', () => {
   test('an upload to an unknown exercise is exercise_not_found, before its file is read', async () => {
     const { token } = await signUp(app);
 
-    const res = await app.http
-      .post('/exercises/00000000-0000-0000-0000-000000000000/media')
-      .set('Authorization', `Bearer ${token}`);
+    const res = await authed(app, 'post', '/exercises/00000000-0000-0000-0000-000000000000/media', token);
 
     expect([res.status, errorCode(res)]).toEqual([404, 'exercise_not_found']);
   });

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query } from '@nestjs/common';
 import {
   type AddExercise,
   addExerciseSchema,
@@ -22,11 +22,11 @@ import {
   type StartSession,
   startSessionSchema,
   type Totals,
+  type TotalsQuery,
+  totalsQuerySchema,
 } from '@fitness/contracts';
-import type { Request } from 'express';
-
 import { AccountId } from '../common/decorators/account-id.decorator';
-import { queryValue } from '../common/utils/query';
+import { IdParam } from '../common/decorators/id-param.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { WorkoutService } from './workout.service';
 
@@ -61,14 +61,14 @@ export class WorkoutController {
   }
 
   @Get('sessions/:id')
-  get(@AccountId() callerId: string, @Param('id') id: string): Promise<Session> {
+  get(@AccountId() callerId: string, @IdParam('id') id: string): Promise<Session> {
     return this.workouts.get(callerId, id);
   }
 
   @Patch('sessions/:id')
   rename(
     @AccountId() callerId: string,
-    @Param('id') id: string,
+    @IdParam('id') id: string,
     @Body(new ZodValidationPipe(renameSessionSchema)) body: RenameSession,
   ): Promise<Session> {
     return this.workouts.rename(callerId, id, body);
@@ -80,26 +80,29 @@ export class WorkoutController {
   }
 
   @Get('exercises/:id/records')
-  exerciseRecords(@AccountId() callerId: string, @Param('id') id: string): Promise<ExerciseRecords> {
+  exerciseRecords(@AccountId() callerId: string, @IdParam('id') id: string): Promise<ExerciseRecords> {
     return this.workouts.exerciseRecords(callerId, id);
   }
 
   @Get('exercises/:id/progress')
-  exerciseProgress(@AccountId() callerId: string, @Param('id') id: string): Promise<ExerciseProgress> {
+  exerciseProgress(@AccountId() callerId: string, @IdParam('id') id: string): Promise<ExerciseProgress> {
     return this.workouts.exerciseProgress(callerId, id);
   }
 
   /** Totals the caller's Sessions finished from ?from up to (not including) ?to, both RFC 3339. */
   @Get('totals')
-  totals(@AccountId() callerId: string, @Req() req: Request): Promise<Totals> {
-    return this.workouts.totals(callerId, queryValue(req, 'from'), queryValue(req, 'to'));
+  totals(
+    @AccountId() callerId: string,
+    @Query(new ZodValidationPipe(totalsQuerySchema)) query: TotalsQuery,
+  ): Promise<Totals> {
+    return this.workouts.totals(callerId, query.from, query.to);
   }
 
   @Post('sessions/:id/exercises')
   @HttpCode(201)
   addExercise(
     @AccountId() callerId: string,
-    @Param('id') id: string,
+    @IdParam('id') id: string,
     @Body(new ZodValidationPipe(addExerciseSchema)) body: AddExercise,
   ): Promise<Session> {
     return this.workouts.addExercise(callerId, id, body);
@@ -108,8 +111,8 @@ export class WorkoutController {
   @Patch('sessions/:id/exercises/:sessionExerciseId')
   changeExercise(
     @AccountId() callerId: string,
-    @Param('id') id: string,
-    @Param('sessionExerciseId') sessionExerciseId: string,
+    @IdParam('id') id: string,
+    @IdParam('sessionExerciseId') sessionExerciseId: string,
     @Body(new ZodValidationPipe(changeExerciseSchema)) body: ChangeExercise,
   ): Promise<Session> {
     return this.workouts.changeExercise(callerId, id, sessionExerciseId, body);
@@ -118,8 +121,8 @@ export class WorkoutController {
   @Delete('sessions/:id/exercises/:sessionExerciseId')
   removeExercise(
     @AccountId() callerId: string,
-    @Param('id') id: string,
-    @Param('sessionExerciseId') sessionExerciseId: string,
+    @IdParam('id') id: string,
+    @IdParam('sessionExerciseId') sessionExerciseId: string,
   ): Promise<Session> {
     return this.workouts.removeExercise(callerId, id, sessionExerciseId);
   }
@@ -128,8 +131,8 @@ export class WorkoutController {
   @HttpCode(201)
   logSet(
     @AccountId() callerId: string,
-    @Param('id') id: string,
-    @Param('sessionExerciseId') sessionExerciseId: string,
+    @IdParam('id') id: string,
+    @IdParam('sessionExerciseId') sessionExerciseId: string,
     @Body(new ZodValidationPipe(saveSetSchema)) body: SaveSet,
   ): Promise<Session> {
     return this.workouts.logSet(callerId, id, sessionExerciseId, body);
@@ -138,15 +141,19 @@ export class WorkoutController {
   @Patch('sessions/:id/sets/:setId')
   editSet(
     @AccountId() callerId: string,
-    @Param('id') id: string,
-    @Param('setId') setId: string,
+    @IdParam('id') id: string,
+    @IdParam('setId') setId: string,
     @Body(new ZodValidationPipe(saveSetSchema)) body: SaveSet,
   ): Promise<Session> {
     return this.workouts.editSet(callerId, id, setId, body);
   }
 
   @Delete('sessions/:id/sets/:setId')
-  deleteSet(@AccountId() callerId: string, @Param('id') id: string, @Param('setId') setId: string): Promise<Session> {
+  deleteSet(
+    @AccountId() callerId: string,
+    @IdParam('id') id: string,
+    @IdParam('setId') setId: string,
+  ): Promise<Session> {
     return this.workouts.deleteSet(callerId, id, setId);
   }
 
@@ -154,7 +161,7 @@ export class WorkoutController {
   @HttpCode(201)
   createSuperset(
     @AccountId() callerId: string,
-    @Param('id') id: string,
+    @IdParam('id') id: string,
     @Body(new ZodValidationPipe(createSupersetSchema)) body: CreateSuperset,
   ): Promise<Session> {
     return this.workouts.createSuperset(callerId, id, body);
@@ -163,21 +170,21 @@ export class WorkoutController {
   @Delete('sessions/:id/supersets/:supersetId')
   ungroupSuperset(
     @AccountId() callerId: string,
-    @Param('id') id: string,
-    @Param('supersetId') supersetId: string,
+    @IdParam('id') id: string,
+    @IdParam('supersetId') supersetId: string,
   ): Promise<Session> {
     return this.workouts.ungroupSuperset(callerId, id, supersetId);
   }
 
   @Post('sessions/:id/finish')
   @HttpCode(200)
-  finish(@AccountId() callerId: string, @Param('id') id: string): Promise<Session> {
+  finish(@AccountId() callerId: string, @IdParam('id') id: string): Promise<Session> {
     return this.workouts.finish(callerId, id);
   }
 
   @Delete('sessions/:id')
   @HttpCode(204)
-  discard(@AccountId() callerId: string, @Param('id') id: string): Promise<void> {
+  discard(@AccountId() callerId: string, @IdParam('id') id: string): Promise<void> {
     return this.workouts.discard(callerId, id);
   }
 
@@ -185,7 +192,7 @@ export class WorkoutController {
   @HttpCode(201)
   saveAsRoutine(
     @AccountId() callerId: string,
-    @Param('id') id: string,
+    @IdParam('id') id: string,
     @Body(new ZodValidationPipe(saveAsRoutineSchema)) body: SaveAsRoutine,
   ): Promise<Routine> {
     return this.workouts.saveAsRoutine(callerId, id, body);

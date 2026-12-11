@@ -30,29 +30,27 @@ module.exports = tseslint.config(
   {
     files: ['src/**/*.ts'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              regex: '^@nestjs/common$',
-              importNames: ['Query'],
-              message:
-                "Read a query parameter with queryValue (src/common/utils/query.ts), as Go's r.URL.Query().Get did: Express turns a repeated one into an array.",
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['src/**/*.ts'],
-    rules: {
       'no-restricted-properties': [
         'error',
         { property: 'trim', message: trimsAsGo },
         { property: 'trimStart', message: trimsAsGo },
         { property: 'trimEnd', message: trimsAsGo },
+      ],
+    },
+  },
+  {
+    // Tests set a bearer token only through test/support/http.ts, so each
+    // request helper lives there once.
+    files: ['test/**/*.ts'],
+    ignores: ['test/support/http.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='set'][arguments.0.value='Authorization'][arguments.1.type='TemplateLiteral']",
+          message: 'Send a bearer token with authed() or send() from test/support/http.ts.',
+        },
       ],
     },
   },

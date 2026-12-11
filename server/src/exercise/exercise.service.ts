@@ -14,7 +14,6 @@ import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { mediaType, type MediaType } from '../common/utils/upload';
 import { charCount, trimSpace } from '../common/utils/text';
-import { parseUuid } from '../common/utils/uuid';
 import type { Exercises } from './exercises';
 
 const MUSCLE_GROUPS: readonly string[] = muscleGroupSchema.options;
@@ -129,9 +128,7 @@ export class ExerciseService implements Exercises {
 
   /** The exercise id names, if the caller may see it: else exercise_not_found, as for one that doesn't exist. */
   async get(callerId: string, id: string): Promise<Exercise> {
-    const uuid = parseUuid(id);
-    if (uuid === undefined) throw exerciseNotFound();
-    const row = await this.selectVisible(callerId).where('e.id', '=', uuid).executeTakeFirst();
+    const row = await this.selectVisible(callerId).where('e.id', '=', id).executeTakeFirst();
     if (!row) throw exerciseNotFound();
     return toExercise(row);
   }

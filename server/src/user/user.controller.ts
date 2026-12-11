@@ -1,11 +1,17 @@
-import { Body, Controller, Delete, Get, Inject, Patch, Put, Req, Res } from '@nestjs/common';
-import { type Me, type ProfileCounts, type UpdateMe, updateMeSchema } from '@fitness/contracts';
+import { Body, Controller, Delete, Get, Inject, Patch, Put, Query, Req, Res } from '@nestjs/common';
+import {
+  type Me,
+  type ProfileCounts,
+  type ProfileCountsQuery,
+  profileCountsQuerySchema,
+  type UpdateMe,
+  updateMeSchema,
+} from '@fitness/contracts';
 import type { Request, Response } from 'express';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { Clock } from '../common/clock';
 import { ApiError } from '../common/exceptions/api-error';
-import { queryValue } from '../common/utils/query';
 import { sendImmutable } from '../common/utils/send-immutable';
 import { imageType, readUploadedFile } from '../common/utils/upload';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -52,9 +58,11 @@ export class UserController {
 
   /** The caller's Profile counts, with weeks starting on Monday in ?timeZone, the IANA time zone the User is in. */
   @Get('counts')
-  counts(@AccountId() accountId: string, @Req() req: Request): Promise<ProfileCounts> {
-    const name = queryValue(req, 'timeZone');
-    const loc = name === '' ? undefined : loadLocation(name);
+  counts(
+    @AccountId() accountId: string,
+    @Query(new ZodValidationPipe(profileCountsQuerySchema)) { timeZone }: ProfileCountsQuery,
+  ): Promise<ProfileCounts> {
+    const loc = timeZone === '' ? undefined : loadLocation(timeZone);
     if (!loc) {
       throw new ApiError(400, 'invalid_time_zone', 'Send timeZone as an IANA time zone, such as Europe/Berlin.');
     }

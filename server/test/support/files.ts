@@ -1,10 +1,9 @@
+import { authed } from './http';
 import type { TestApp } from './app';
 
 /** GETs path with token and returns its status, content type, Cache-Control and bytes. */
 export async function fetchFile(app: TestApp, token: string, path: string) {
-  const res = await app.http
-    .get(path)
-    .set('Authorization', `Bearer ${token}`)
+  const res = await authed(app, 'get', path, token)
     .buffer(true)
     .parse((stream, done) => {
       const parts: Buffer[] = [];

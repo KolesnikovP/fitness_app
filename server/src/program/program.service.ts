@@ -7,7 +7,7 @@ import { type Database, InjectDatabase } from '../database/database.module';
 import type { DB } from '../database/schema';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, trimSpace } from '../common/utils/text';
-import { parseUuid } from '../common/utils/uuid';
+import { canonicalUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, type Routines, type SlotInput } from './routines';
 
 // Limits matching the routines and exercise_slots CHECK constraints.
@@ -44,10 +44,10 @@ function checkSubstitutes(slot: SlotInput): void {
  */
 export function toRoutineInput(body: SaveRoutine): RoutineInput {
   const slots = (body.slots ?? []).map((slot): SlotInput => {
-    const exerciseId = parseUuid(slot?.exerciseId ?? '');
+    const exerciseId = canonicalUuid(slot?.exerciseId ?? '');
     if (exerciseId === undefined) throw exerciseNotFound();
     const substituteIds = (slot?.substituteIds ?? []).map((raw) => {
-      const id = parseUuid(raw ?? '');
+      const id = canonicalUuid(raw ?? '');
       if (id === undefined) throw exerciseNotFound();
       return id;
     });

@@ -36,6 +36,17 @@ export const updateMeSchema = z.strictObject({
 export type UpdateMe = z.infer<typeof updateMeSchema>;
 
 /**
+ * The query of GET /users/me/counts: timeZone, the IANA time zone the User is
+ * in, whose weeks start on Monday. Left out, it reads as empty, which the
+ * server refuses as invalid_time_zone.
+ */
+export const profileCountsQuerySchema = z.object({
+  timeZone: z.string().default(''),
+});
+
+export type ProfileCountsQuery = z.infer<typeof profileCountsQuerySchema>;
+
+/**
  * The reply to GET /users/me/counts: the counts on the User's Profile. Their
  * finished Sessions, the Personal records those set, and their Streak, in
  * weeks.

@@ -1,5 +1,6 @@
 import type { TestApp } from './app';
 import { uniqueEmail } from './unique-email';
+import { authed } from './http';
 
 export interface SignedUp {
   email: string;
@@ -24,5 +25,5 @@ export function errorCode(res: { body: unknown }): string | undefined {
 
 /** The ID of the account token belongs to, from GET /users/me. */
 export async function accountId(app: TestApp, token: string): Promise<string> {
-  return (await app.http.get('/users/me').set('Authorization', `Bearer ${token}`)).body.id;
+  return (await authed(app, 'get', '/users/me', token)).body.id;
 }

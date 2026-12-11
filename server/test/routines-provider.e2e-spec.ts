@@ -4,6 +4,7 @@ import { ROUTINES, type Routines, type SlotInput } from '../src/program/routines
 import { accountId, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { canonicalExercise } from './support/exercises';
+import { authed } from './support/http';
 
 let app: TestApp;
 let provider: Routines;
@@ -36,7 +37,7 @@ test('creates a Routine the API then serves', async () => {
   });
 
   expect(created.name).toBe('From a session');
-  const res = await app.http.get(`/routines/${created.id}`).set('Authorization', `Bearer ${token}`);
+  const res = await authed(app, 'get', `/routines/${created.id}`, token);
   expect(res.body).toEqual(created);
 });
 
