@@ -167,9 +167,9 @@ function plannedSets(sets: SessionSet[]): SessionSet[] {
 
 /** An RFC 3339 time, in nanoseconds since the epoch; undefined if it isn't one. */
 export function parseRfc3339(s: string): bigint | undefined {
-  // Leniently: it takes a one-digit
-  // hour, a comma before the fraction, any number of fraction digits (keeping
-  // nine), and an offset up to 24:60; but T and Z only in upper case.
+  // Leniently: it takes a one-digit hour, a comma before the fraction, any
+  // number of fraction digits (keeping nine), and an offset up to 24:60; but
+  // T and Z only in upper case.
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d+))?(?:(Z)|([+-])(\d{2}):(\d{2}))$/.exec(s);
   if (!m) return undefined;
   const [, year, month, day, hour, minute, second, fraction, z, sign, offsetHour, offsetMinute] = m;

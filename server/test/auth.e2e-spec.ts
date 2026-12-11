@@ -148,7 +148,7 @@ describe('AuthenticatedRequests', () => {
     expect(res.status).toBe(401);
   });
 
-  // A token is any HS256 JWT with these claims and the secret (ADR 0002).
+  // The server takes any HS256 JWT signed with its secret, with sub and exp.
   test('accepts a token signed elsewhere with the secret', async () => {
     const { token } = await signUp(app);
     const accountId = (await authed(app, 'get', '/users/me', token)).body.id;

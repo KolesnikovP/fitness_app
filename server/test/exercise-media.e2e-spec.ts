@@ -85,7 +85,7 @@ describe('ExerciseMedia', () => {
   });
 });
 
-describe('ExerciseMedia caching', () => {
+describe('ExerciseMedia serving and uploads', () => {
   test('served media may be cached forever', async () => {
     const { token } = await signUp(app);
     const { id } = await createExercise(app, token, 'Cached Move', 'abs', 'other');

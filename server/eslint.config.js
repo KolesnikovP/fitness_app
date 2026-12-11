@@ -6,7 +6,7 @@ const ownTables = require('./eslint-rules/own-tables');
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
 
 module.exports = tseslint.config(
-  { ignores: ['dist/', 'tmp/'] },
+  { ignores: ['dist/'] },
   ...tseslint.configs.recommended,
   {
     files: ['src/**/*.ts'],

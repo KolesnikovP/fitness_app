@@ -219,7 +219,7 @@ describe('CreateCustomExercise', () => {
   });
 });
 
-describe('CreateCustomExercise with null fields', () => {
+describe('CreateCustomExercise reading its body', () => {
   test('reads a null list as empty', async () => {
     const { token } = await signUp(app);
 
