@@ -119,7 +119,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   test('refuses a file named and sent as a PNG whose bytes are not one', async () => {
     const { token, path } = await setUp();
 
-    const res = await request(token, path).attach('file', Buffer.from('just some text, not an image'), {
+    const res = await uploadFile(app, method, path, token, Buffer.from('just some text, not an image'), {
       filename: 'photo.png',
       contentType: 'image/png',
     });

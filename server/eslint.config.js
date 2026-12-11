@@ -39,8 +39,8 @@ module.exports = tseslint.config(
     },
   },
   {
-    // Tests set a bearer token only through test/support/http.ts, so each
-    // request helper lives there once.
+    // Tests set a bearer token and upload a file only through
+    // test/support/http.ts, so each request helper lives there once.
     files: ['test/**/*.ts'],
     ignores: ['test/support/http.ts'],
     rules: {
@@ -50,6 +50,10 @@ module.exports = tseslint.config(
           selector:
             "CallExpression[callee.property.name='set'][arguments.0.value='Authorization'][arguments.1.type='TemplateLiteral']",
           message: 'Send a bearer token with authed() or send() from test/support/http.ts.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='attach'][arguments.0.value='file']",
+          message: 'Upload a file with uploadFile() from test/support/http.ts.',
         },
       ],
     },

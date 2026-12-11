@@ -17,7 +17,18 @@ export function send(app: TestApp, method: Method, path: string, token: string, 
   return body === undefined ? req : req.send(body as object);
 }
 
-/** Sends method path with token (none if empty) and data as the "file" field of a multipart form. */
-export function uploadFile(app: TestApp, method: Method, path: string, token: string, data: Buffer) {
-  return authed(app, method, path, token).attach('file', data, 'upload');
+/**
+ * Sends method path with token (none if empty) and data as the "file" field
+ * of a multipart form, named "upload" unless as gives its filename and
+ * declared content type.
+ */
+export function uploadFile(
+  app: TestApp,
+  method: Method,
+  path: string,
+  token: string,
+  data: Buffer,
+  as: { filename: string; contentType: string } | string = 'upload',
+) {
+  return authed(app, method, path, token).attach('file', data, as);
 }
