@@ -148,7 +148,7 @@ describe('AuthenticatedRequests', () => {
     expect(res.status).toBe(401);
   });
 
-  // The server takes any HS256 JWT signed with its secret, with sub and exp.
+  // The server takes any HS256 JWT signed with its secret, with a UUID sub and an exp.
   test('accepts a token signed elsewhere with the secret', async () => {
     const { token } = await signUp(app);
     const accountId = (await authed(app, 'get', '/users/me', token)).body.id;

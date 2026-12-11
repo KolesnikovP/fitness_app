@@ -23,7 +23,7 @@ export function estimated1RM(weight: number, reps: number): number {
   return reps === 1 ? weight : weight * (1 + reps / 30);
 }
 
-/** kg in unit, to one decimal. Weights are never negative, so Math.round's rounding of halves toward +∞ doesn't show. */
+/** kg in unit, to one decimal. Math.round rounds halves toward +∞, not away from zero; weights are never negative, so the two agree. */
 export function inUnit(kg: number, unit: WeightUnit): number {
   const v = unit === 'lb' ? kg / KG_PER_LB : kg;
   return Math.round(v * 10) / 10;
