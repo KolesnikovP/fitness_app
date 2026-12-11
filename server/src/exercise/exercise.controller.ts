@@ -45,8 +45,10 @@ export class ExerciseController {
     return this.exercises.get(callerId, id);
   }
 
-  /** Sets the image or animated demo of the caller's own Custom exercise. The file is the "file" field of a multipart form. */
-  // It changes the Exercise rather than creating something, so it answers 200, not the 201 Nest gives a POST.
+  /**
+   * Sets the image or animated demo of the caller's own Custom exercise. The file is the "file" field of a multipart form.
+   * It changes the Exercise rather than creating something, so it answers 200, not the 201 Nest gives a POST.
+   */
   @Post(':id/media')
   @HttpCode(HttpStatus.OK)
   @AcceptsUpload()

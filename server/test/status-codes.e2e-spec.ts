@@ -1,10 +1,11 @@
-// The status each route that changes something answers with: 201 for a request
+// The status every POST and DELETE route answers with: 201 for a request
 // that creates something, 204 for a delete with no body, 200 for the rest.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
 import { send, uploadFile } from './support/http';
 import { png } from './support/png';
+import { uploadPhoto } from './support/posts';
 import { uniqueEmail } from './support/unique-email';
 import { objects, sessionExercises, workouts } from './support/workouts';
 
@@ -175,7 +176,7 @@ describe('a delete that answers with what is left answers 200', () => {
   test("removing a Post's Progress photo", async () => {
     const { token } = await signUp(app);
     const id = await w.logWorkout(token, 'Bench Press', [100, 'kg', 5]);
-    await uploadFile(app, 'put', `/posts/${id}/photo`, token, png(RED));
+    await uploadPhoto(app, token, id, png(RED));
 
     const res = await send(app, 'delete', `/posts/${id}/photo`, token);
 
@@ -215,7 +216,6 @@ describe('a delete that answers with what is left answers 200', () => {
 
     const res = await send(app, 'delete', `/workouts/sessions/${id}/supersets/${supersetId}`, token);
 
-    expect(res.status).toBe(200);
-    expect(sessionExercises(res).map((e) => e.supersetId)).toEqual([null, null]);
+    expect([res.status, sessionExercises(res).map((e) => e.supersetId)]).toEqual([200, [null, null]]);
   });
 });
