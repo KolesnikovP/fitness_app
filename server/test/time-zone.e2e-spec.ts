@@ -1,29 +1,19 @@
+import { givenName } from '../src/workout/name';
 import { errorCode, signUp } from './support/accounts';
 import { send } from './support/http';
 import { startApp, type TestApp } from './support/app';
-import { setSessionTimes, workouts } from './support/workouts';
+import { profileCounts as counts, setSessionTimes, workouts } from './support/workouts';
 
 const HOUR = 3_600_000;
 
-const counts = (app: TestApp, token: string, timeZone?: string) =>
-  send(
-    app,
-    'get',
-    timeZone === undefined ? '/users/me/counts' : `/users/me/counts?timeZone=${encodeURIComponent(timeZone)}`,
-    token,
-  );
-
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-/** A freeform Session's name, started at startedAt where clocks are offsetHours ahead of UTC. */
-function nameAt(startedAt: string, offsetHours: number): string {
-  const local = new Date(Date.parse(startedAt) + offsetHours * HOUR);
-  const hour = local.getUTCHours();
-  const part = hour >= 21 || hour < 5 ? 'Night' : hour >= 17 ? 'Evening' : hour >= 12 ? 'Afternoon' : 'Morning';
-  return `${WEEKDAYS[local.getUTCDay()]}'s ${part} Workout`;
-}
-
 const start = (app: TestApp, token: string, body?: object) => send(app, 'post', '/workouts/sessions', token, body);
+
+/**
+ * A freeform Session's name, started at startedAt, in timeZone. The GivenName
+ * table in workout-name.e2e-spec.ts checks these names against literals; the
+ * tests here check which time zone the server names a Session in.
+ */
+const nameIn = (startedAt: string, timeZone: string) => givenName('', Date.parse(startedAt), timeZone);
 
 describe('a time zone that is not an IANA name', () => {
   let app: TestApp;
@@ -71,7 +61,8 @@ describe('wall clocks on a server in Los Angeles', () => {
   // Sessions are stamped by the database's clock, which can't be pinned, so
   // each name is checked against when the Session says it started. Los
   // Angeles is 7 or 8 hours behind UTC: at any time of day, its weekday or
-  // part of the day differs from UTC's.
+  // part of the day differs from UTC's, so a name in the server's own zone
+  // can't pass for one in UTC.
   describe('workout names', () => {
     let app: TestApp;
     beforeAll(async () => {
@@ -85,17 +76,18 @@ describe('wall clocks on a server in Los Angeles', () => {
 
         const res = await start(app, token, body);
 
-        expect([res.status, res.body.name]).toEqual([201, nameAt(res.body.startedAt, 0)]);
+        expect([res.status, res.body.name]).toEqual([201, nameIn(res.body.startedAt, 'UTC')]);
+        expect(res.body.name).not.toBe(nameIn(res.body.startedAt, 'America/Los_Angeles'));
       }
     });
 
-    test('a User with a time zone gets a name in it', async () => {
+    // One zone ahead of UTC and one behind it.
+    test.each(['Asia/Tokyo', 'Pacific/Pago_Pago'])('a User in %s gets a name in it', async (timeZone) => {
       const { token } = await signUp(app);
 
-      const res = await start(app, token, { timeZone: 'Asia/Tokyo' });
+      const res = await start(app, token, { timeZone });
 
-      // Tokyo is UTC+9 all year.
-      expect([res.status, res.body.name]).toEqual([201, nameAt(res.body.startedAt, 9)]);
+      expect([res.status, res.body.name]).toEqual([201, nameIn(res.body.startedAt, timeZone)]);
     });
   });
 
@@ -109,9 +101,10 @@ describe('wall clocks on a server in Los Angeles', () => {
     /**
      * A User with two workouts: Sunday 2026-11-01 12:00 UTC and Monday
      * 2026-11-09 01:00 UTC. In UTC they fall in the weeks of 26 October and 9
-     * November, a week apart, so the Streak is 1. In Los Angeles (04:00 on
-     * the 1st, 17:00 on the 8th) they fall in two weeks in a row, the second
-     * of them now's, so it's 2.
+     * November, a week apart, so the Streak is 1. In Los Angeles, behind
+     * UTC (04:00 on the 1st, 17:00 on the 8th), and in Kiritimati, ahead of
+     * it (02:00 on Monday the 2nd, 15:00 on the 9th), they fall in two weeks
+     * in a row, the second of them now's, so it's 2.
      */
     async function userWithTwoWorkouts() {
       const { token } = await signUp(app);
@@ -135,6 +128,7 @@ describe('wall clocks on a server in Los Angeles', () => {
       const token = await userWithTwoWorkouts();
 
       expect((await counts(app, token, 'America/Los_Angeles')).body.streak).toBe(2);
+      expect((await counts(app, token, 'Pacific/Kiritimati')).body.streak).toBe(2);
       expect((await counts(app, token, 'UTC')).body.streak).toBe(1);
     });
   });

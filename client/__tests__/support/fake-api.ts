@@ -899,22 +899,31 @@ function me(account: FakeAccount): Me {
   };
 }
 
-/** The Monday of when's week, in the device's time zone, which the app sends as the User's. */
-function weekOf(when: Date) {
-  return new Date(when.getFullYear(), when.getMonth(), when.getDate() - ((when.getDay() + 6) % 7)).getTime();
+/** The Monday of when's week in timeZone, as a UTC midnight, so weeks compare and step by days. */
+function weekOf(when: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    weekday: 'short',
+  }).formatToParts(when);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)!.value;
+  const sinceMonday = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(part('weekday'));
+  return Date.UTC(Number(part('year')), Number(part('month')) - 1, Number(part('day')) - sinceMonday);
 }
 
-/** Weeks in a row with a finished Session, up to this one; this week doesn't break it before it's over. */
-function streakOf(finished: Date[], now = new Date()) {
-  const weeks = new Set(finished.map(weekOf));
-  const back = (week: number) => {
-    const d = new Date(week);
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7).getTime();
-  };
-  let week = weekOf(now);
-  if (!weeks.has(week)) week = back(week);
+/**
+ * Weeks in a row with a finished Session, up to this one, with weeks starting
+ * on Monday in timeZone; this week doesn't break it before it's over.
+ */
+function streakOf(finished: Date[], timeZone: string, now = new Date()) {
+  const WEEK = 7 * 24 * 60 * 60 * 1000;
+  const weeks = new Set(finished.map((f) => weekOf(f, timeZone)));
+  let week = weekOf(now, timeZone);
+  if (!weeks.has(week)) week -= WEEK;
   let n = 0;
-  for (; weeks.has(week); week = back(week)) n++;
+  for (; weeks.has(week); week -= WEEK) n++;
   return n;
 }
 
@@ -1477,14 +1486,17 @@ const handlers = [
   http.get('*/users/me/counts', ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    // The app sends the device's time zone, whose weeks streakOf counts in.
     const query = profileCountsQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!query.success) return error(400, 'validation_failed', validationMessage(query.error));
     const finished = finishedSessionsOf(account);
     return HttpResponse.json<ProfileCounts>({
       workouts: finished.length,
       personalRecords: finished.reduce((n, s) => n + personalRecordsOf(s).length, 0),
-      streak: streakOf(finished.map((s) => new Date(s.finishedAt!))),
+      // Weeks are UTC's when no time zone is sent, as on the real API.
+      streak: streakOf(
+        finished.map((s) => new Date(s.finishedAt!)),
+        query.data.timeZone ?? 'UTC',
+      ),
     });
   }),
 

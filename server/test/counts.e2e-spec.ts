@@ -1,15 +1,12 @@
 // Ported from backend/internal/user/counts_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
-import { setSessionTimes, workouts } from './support/workouts';
+import { profileCounts as counts, setSessionTimes, workouts } from './support/workouts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
-
-const counts = (app: TestApp, token: string, timeZone: string) =>
-  workouts(app).send('get', `/users/me/counts?timeZone=${encodeURIComponent(timeZone)}`, token);
 
 async function wantCounts(
   res: Awaited<ReturnType<typeof counts>>,

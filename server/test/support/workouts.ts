@@ -14,6 +14,15 @@ export function objects(body: unknown, key: string): Json[] {
   return list as Json[];
 }
 
+/** GET /users/me/counts, with weeks in timeZone, or with none sent. */
+export const profileCounts = (app: TestApp, token: string, timeZone?: string) =>
+  send(
+    app,
+    'get',
+    timeZone === undefined ? '/users/me/counts' : `/users/me/counts?timeZone=${encodeURIComponent(timeZone)}`,
+    token,
+  );
+
 /** The "exercises" array of a Session response. */
 export const sessionExercises = (res: { body: unknown }) => objects(res.body, 'exercises');
 
