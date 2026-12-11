@@ -2,11 +2,11 @@
 import type { TestApp } from './app';
 import { send } from './http';
 import { type Json, objects } from './workouts';
-import { authed } from './http';
+import { uploadFile } from './http';
 
 /** PUTs data as the Progress photo of the Post postId. */
 export function uploadPhoto(app: TestApp, token: string, postId: string, data: Buffer) {
-  return authed(app, 'put', `/posts/${postId}/photo`, token).attach('file', data, 'upload');
+  return uploadFile(app, 'put', `/posts/${postId}/photo`, token, data);
 }
 
 /** PATCHes the caption of the Post postId. */

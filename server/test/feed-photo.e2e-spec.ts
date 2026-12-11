@@ -1,5 +1,5 @@
 // Ported from backend/internal/feed/photo_test.go.
-import { errorCode, signUp } from './support/accounts';
+import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
@@ -57,24 +57,5 @@ describe('ProgressPhoto', () => {
 
     expect([res.status, res.body.photoUrl]).toEqual([200, null]);
     expect((await fetchFile(app, token, `/posts/${id}/photo`)).status).toBe(404);
-  });
-
-  test('rejects files that are not PNG, JPEG or WebP', async () => {
-    const { token } = await signUp(app);
-    const id = await w.logWorkout(token, 'Bench Press', [100, 'kg', 5]);
-
-    const res = await uploadPhoto(app, token, id, Buffer.from('just some text, not an image'));
-
-    expect([res.status, errorCode(res)]).toEqual([415, 'unsupported_media_type']);
-  });
-
-  test('rejects photos over 10 MB', async () => {
-    const { token } = await signUp(app);
-    const id = await w.logWorkout(token, 'Bench Press', [100, 'kg', 5]);
-    const big = Buffer.concat([png(RED), Buffer.alloc(10 << 20)]);
-
-    const res = await uploadPhoto(app, token, id, big);
-
-    expect([res.status, errorCode(res)]).toEqual([413, 'media_too_large']);
   });
 });

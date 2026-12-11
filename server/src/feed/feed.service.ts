@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Post, PostList, Session, UpdatePost } from '@fitness/contracts';
 
 import { type Database, InjectDatabase } from '../database/database.module';
+import type { Upload } from '../common/decorators/upload.decorator';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount } from '../common/utils/text';
 import { SESSIONS, type Sessions } from '../workout/sessions';
@@ -13,10 +14,7 @@ const MAX_CAPTION_CHARS = 2200;
 const postNotFound = () => new ApiError(404, 'post_not_found', 'Post not found.');
 
 /** A Post's Progress photo: an image, as uploaded. */
-export interface Photo {
-  contentType: string;
-  data: Buffer;
-}
+export type Photo = Upload;
 
 /**
  * Owns Posts: a finished Session as the User shows it, with an optional
@@ -65,11 +63,10 @@ export class FeedService {
 
   /**
    * Sets the Progress photo of one of the caller's Posts, replacing any
-   * earlier one. readPhoto reads it, once the Post is found.
+   * earlier one.
    */
-  async setPhoto(callerId: string, id: string, readPhoto: () => Promise<Photo>): Promise<Post> {
+  async setPhoto(callerId: string, id: string, { contentType, data }: Photo): Promise<Post> {
     const session = await this.loadSession(callerId, id);
-    const { contentType, data } = await readPhoto();
     await this.db.transaction().execute(async (trx) => {
       await q.ensurePost(trx, { sessionId: session.id, accountId: callerId });
       await q.upsertPhoto(trx, { sessionId: session.id, contentType, data });

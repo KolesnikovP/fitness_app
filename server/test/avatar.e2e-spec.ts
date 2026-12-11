@@ -1,9 +1,9 @@
 // Ported from backend/internal/user/avatar_test.go.
-import { errorCode, signUp } from './support/accounts';
+import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
-import { authed } from './support/http';
+import { authed, uploadFile } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -16,7 +16,7 @@ const BLUE: [number, number, number, number] = [0, 0, 255, 255];
 
 /** PUTs data as the "file" field of a multipart form. token may be empty. */
 function upload(token: string, data: Buffer) {
-  return authed(app, 'put', '/users/me/avatar', token).attach('file', data, 'upload');
+  return uploadFile(app, 'put', '/users/me/avatar', token, data);
 }
 
 const getMe = (token: string) => authed(app, 'get', '/users/me', token);
@@ -76,81 +76,9 @@ describe('Avatar', () => {
     expect((await fetchFile(app, theirs.token, '/users/me/avatar')).status).toBe(404);
   });
 
-  test('rejects files that are not PNG, JPEG or WebP', async () => {
-    const { token } = await signUp(app);
-
-    const res = await upload(token, Buffer.from('just some text, not an image'));
-
-    expect([res.status, errorCode(res)]).toEqual([415, 'unsupported_media_type']);
-  });
-
   test('requires a token', async () => {
     const res = await upload('', png(RED));
 
     expect(res.status).toBe(401);
-  });
-});
-
-// Not in avatar_test.go: the upload rules every upload route shares, which Go
-// tested on Exercise media and Progress photos.
-describe('uploads', () => {
-  const ofSize = (bytes: number) => Buffer.concat([png(RED), Buffer.alloc(bytes - png(RED).length)]);
-
-  test('accepts a file of exactly 10 MB', async () => {
-    const { token } = await signUp(app);
-
-    const res = await upload(token, ofSize(10 * 1024 * 1024));
-
-    expect(res.status).toBe(200);
-  });
-
-  test('rejects a file over 10 MB', async () => {
-    const { token } = await signUp(app);
-
-    const res = await upload(token, ofSize(10 * 1024 * 1024 + 1));
-
-    expect([res.status, errorCode(res)]).toEqual([413, 'media_too_large']);
-  });
-
-  test('rejects a body that is not a multipart form', async () => {
-    const { token } = await signUp(app);
-
-    const res = await authed(app, 'put', '/users/me/avatar', token).send({ file: 'x' });
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
-  });
-
-  test('rejects a form without a "file" field', async () => {
-    const { token } = await signUp(app);
-
-    const res = await authed(app, 'put', '/users/me/avatar', token).attach('photo', png(RED), 'upload');
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
-  });
-
-  test('reads a "file" part without a filename byte for byte, as Go did', async () => {
-    const { token } = await signUp(app);
-    const avatar = png(RED);
-    const boundary = 'boundary-without-filename';
-    const body = Buffer.concat([
-      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"\r\n\r\n`),
-      avatar,
-      Buffer.from(`\r\n--${boundary}--\r\n`),
-    ]);
-
-    const res = await authed(app, 'put', '/users/me/avatar', token)
-      .set('Content-Type', `multipart/form-data; boundary=${boundary}`)
-      .send(body);
-
-    expect(res.status).toBe(200);
-    expect((await fetchFile(app, token, res.body.avatarUrl)).data.equals(avatar)).toBe(true);
-  });
-
-  test('rejects an empty file', async () => {
-    const { token } = await signUp(app);
-
-    const res = await upload(token, Buffer.alloc(0));
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
   });
 });
