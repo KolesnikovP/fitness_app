@@ -3,17 +3,9 @@
 import type { TestApp } from './app';
 import { execSql } from './database';
 import { canonicalExercise, createExercise } from './exercises';
+import { type Method, send } from './http';
 
 export type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-
-export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
-
-/** Sends method path with token (none if empty) and body, if given, as JSON. */
-export function send(app: TestApp, method: Method, path: string, token: string, body?: unknown) {
-  let req = app.http[method](path);
-  if (token) req = req.set('Authorization', `Bearer ${token}`);
-  return body === undefined ? req : req.send(body as object);
-}
 
 /** body[key] as a list of JSON objects. */
 export function objects(body: unknown, key: string): Json[] {

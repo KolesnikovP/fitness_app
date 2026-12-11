@@ -2,6 +2,7 @@
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { uniqueLocalPart } from './support/unique-email';
+import { authed } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -9,9 +10,8 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const getMe = (token: string) => app.http.get('/users/me').set('Authorization', `Bearer ${token}`);
-const patchMe = (token: string, body: object) =>
-  app.http.patch('/users/me').set('Authorization', `Bearer ${token}`).send(body);
+const getMe = (token: string) => authed(app, 'get', '/users/me', token);
+const patchMe = (token: string, body: object) => authed(app, 'patch', '/users/me', token).send(body);
 /** Signs up with an email whose part before the @ is known, the name a User has until they choose one. */
 async function signUpAs(local: string) {
   return signUp(app, `${local}@example.com`);

@@ -2,6 +2,7 @@
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { canonicalExercise, createExercise } from './support/exercises';
+import { type Method, send as sendTo } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -9,11 +10,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const send = (method: 'get' | 'post' | 'put' | 'delete', token: string, path: string, body?: object) => {
-  let req = app.http[method](path);
-  if (token) req = req.set('Authorization', `Bearer ${token}`);
-  return body === undefined ? req : req.send(body);
-};
+const send = (method: Method, token: string, path: string, body?: object) => sendTo(app, method, path, token, body);
 
 type Json = Record<string, unknown>;
 

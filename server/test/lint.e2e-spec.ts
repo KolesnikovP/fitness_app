@@ -21,6 +21,7 @@ async function errorsOf(rule: string, code: string, file: string): Promise<strin
 const clockErrors = (code: string, file: string) => errorsOf('no-restricted-syntax', code, file);
 const importErrors = (code: string, file: string) => errorsOf('no-restricted-imports', code, file);
 const tableErrors = (code: string, file: string) => errorsOf('fitness/own-tables', code, file);
+const syntaxErrors = (code: string, file: string) => errorsOf('no-restricted-syntax', code, file);
 
 test.each([
   ['Date.now()', 'const t = Date.now();'],
@@ -152,4 +153,21 @@ test.each([['s.trim()'], ['s.trimStart()'], ['s.trimEnd()']])(
 
 test('tests may trim as they like', async () => {
   expect(await propertyErrors("const t = ' a '.trim();", 'test/workout.e2e-spec.ts')).toEqual([]);
+});
+
+test('a test sends a bearer token through authed() or send()', async () => {
+  const errors = await syntaxErrors(
+    "app.http.get('/users/me').set('Authorization', `Bearer ${token}`);",
+    'test/user.e2e-spec.ts',
+  );
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/authed\(\)/);
+});
+
+test.each([
+  ['a raw header value in a test', "req.set('Authorization', value);", 'test/auth.e2e-spec.ts'],
+  ['the bearer token in support/http.ts', "req.set('Authorization', `Bearer ${token}`);", 'test/support/http.ts'],
+])('allows %s', async (_, code, file) => {
+  expect(await syntaxErrors(code, file)).toEqual([]);
 });

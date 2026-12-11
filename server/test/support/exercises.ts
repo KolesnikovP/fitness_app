@@ -1,3 +1,4 @@
+import { authed } from './http';
 import type { TestApp } from './app';
 
 export type Exercise = Record<string, unknown> & { id: string; name: string };
@@ -21,17 +22,14 @@ export async function createExercise(
   muscleGroup: string,
   equipmentType: string,
 ): Promise<Exercise> {
-  const res = await app.http
-    .post('/exercises')
-    .set('Authorization', `Bearer ${token}`)
-    .send({ name, muscleGroup, equipmentType });
+  const res = await authed(app, 'post', '/exercises', token).send({ name, muscleGroup, equipmentType });
   if (res.status !== 201) throw new Error(`create ${name}: status ${res.status}, body ${JSON.stringify(res.body)}`);
   return res.body as Exercise;
 }
 
 /** The Canonical exercise named name, found through GET /exercises?q=. */
 export async function canonicalExercise(app: TestApp, token: string, name: string): Promise<Exercise> {
-  const res = await app.http.get(`/exercises?q=${encodeURIComponent(name)}`).set('Authorization', `Bearer ${token}`);
+  const res = await authed(app, 'get', `/exercises?q=${encodeURIComponent(name)}`, token);
   const found = find(exercises(res), name);
   if (!found) throw new Error(`no canonical exercise named ${name}`);
   return found;

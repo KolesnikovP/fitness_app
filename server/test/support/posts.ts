@@ -1,10 +1,12 @@
 // The port of the helpers backend/internal/feed's tests share, each taking the app.
 import type { TestApp } from './app';
-import { type Json, objects, send } from './workouts';
+import { send } from './http';
+import { type Json, objects } from './workouts';
+import { authed } from './http';
 
 /** PUTs data as the Progress photo of the Post postId. */
 export function uploadPhoto(app: TestApp, token: string, postId: string, data: Buffer) {
-  return app.http.put(`/posts/${postId}/photo`).set('Authorization', `Bearer ${token}`).attach('file', data, 'upload');
+  return authed(app, 'put', `/posts/${postId}/photo`, token).attach('file', data, 'upload');
 }
 
 /** PATCHes the caption of the Post postId. */

@@ -3,6 +3,7 @@ import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
+import { authed } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -15,11 +16,10 @@ const BLUE: [number, number, number, number] = [0, 0, 255, 255];
 
 /** PUTs data as the "file" field of a multipart form. token may be empty. */
 function upload(token: string, data: Buffer) {
-  const req = app.http.put('/users/me/avatar').attach('file', data, 'upload');
-  return token ? req.set('Authorization', `Bearer ${token}`) : req;
+  return authed(app, 'put', '/users/me/avatar', token).attach('file', data, 'upload');
 }
 
-const getMe = (token: string) => app.http.get('/users/me').set('Authorization', `Bearer ${token}`);
+const getMe = (token: string) => authed(app, 'get', '/users/me', token);
 
 describe('Avatar', () => {
   test('a new User has no avatar', async () => {
@@ -62,7 +62,7 @@ describe('Avatar', () => {
     const { token } = await signUp(app);
     await upload(token, png(RED));
 
-    const res = await app.http.delete('/users/me/avatar').set('Authorization', `Bearer ${token}`);
+    const res = await authed(app, 'delete', '/users/me/avatar', token);
 
     expect([res.status, res.body.avatarUrl]).toEqual([200, null]);
     expect((await fetchFile(app, token, '/users/me/avatar')).status).toBe(404);
@@ -115,7 +115,7 @@ describe('uploads', () => {
   test('rejects a body that is not a multipart form', async () => {
     const { token } = await signUp(app);
 
-    const res = await app.http.put('/users/me/avatar').set('Authorization', `Bearer ${token}`).send({ file: 'x' });
+    const res = await authed(app, 'put', '/users/me/avatar', token).send({ file: 'x' });
 
     expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
   });
@@ -123,10 +123,7 @@ describe('uploads', () => {
   test('rejects a form without a "file" field', async () => {
     const { token } = await signUp(app);
 
-    const res = await app.http
-      .put('/users/me/avatar')
-      .set('Authorization', `Bearer ${token}`)
-      .attach('photo', png(RED), 'upload');
+    const res = await authed(app, 'put', '/users/me/avatar', token).attach('photo', png(RED), 'upload');
 
     expect([res.status, errorCode(res)]).toEqual([400, 'missing_file']);
   });
@@ -141,9 +138,7 @@ describe('uploads', () => {
       Buffer.from(`\r\n--${boundary}--\r\n`),
     ]);
 
-    const res = await app.http
-      .put('/users/me/avatar')
-      .set('Authorization', `Bearer ${token}`)
+    const res = await authed(app, 'put', '/users/me/avatar', token)
       .set('Content-Type', `multipart/form-data; boundary=${boundary}`)
       .send(body);
 

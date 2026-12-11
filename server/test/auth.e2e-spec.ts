@@ -1,5 +1,6 @@
 // Ported from backend/internal/auth/auth_test.go. TestHealthz lives in health.e2e-spec.ts.
 import { randomUUID } from 'node:crypto';
+import { authed } from './support/http';
 
 import { JwtService } from '@nestjs/jwt';
 
@@ -101,7 +102,7 @@ describe('AuthenticatedRequests', () => {
   });
 
   test('accepts a valid token', async () => {
-    const res = await app.http.get('/users/me').set('Authorization', `Bearer ${validToken}`);
+    const res = await authed(app, 'get', '/users/me', validToken);
 
     expect(res.status).toBe(200);
   });
@@ -129,11 +130,9 @@ describe('AuthenticatedRequests', () => {
   // Not in the Go tests: tokens must survive the switch from Go (ADR 0002).
   test('accepts a token signed as the Go API signs one', async () => {
     const { token } = await signUp(app);
-    const accountId = (await app.http.get('/users/me').set('Authorization', `Bearer ${token}`)).body.id;
+    const accountId = (await authed(app, 'get', '/users/me', token)).body.id;
 
-    const res = await app.http
-      .get('/users/me')
-      .set('Authorization', `Bearer ${issue(TEST_JWT_SECRET, 3600, accountId)}`);
+    const res = await authed(app, 'get', '/users/me', issue(TEST_JWT_SECRET, 3600, accountId));
 
     expect(res.status).toBe(200);
   });
@@ -141,7 +140,7 @@ describe('AuthenticatedRequests', () => {
   test('rejects a token without an expiry, as Go did', async () => {
     const forever = jwt.sign({ sub: someId, iat: now() }, { secret: TEST_JWT_SECRET, algorithm: 'HS256' });
 
-    const res = await app.http.get('/users/me').set('Authorization', `Bearer ${forever}`);
+    const res = await authed(app, 'get', '/users/me', forever);
 
     expect(res.status).toBe(401);
   });

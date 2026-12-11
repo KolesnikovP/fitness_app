@@ -39,6 +39,22 @@ module.exports = tseslint.config(
     },
   },
   {
+    // Tests set a bearer token only through test/support/http.ts, so each
+    // request helper lives there once.
+    files: ['test/**/*.ts'],
+    ignores: ['test/support/http.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.property.name='set'][arguments.0.value='Authorization'][arguments.1.type='TemplateLiteral']",
+          message: 'Send a bearer token with authed() or send() from test/support/http.ts.',
+        },
+      ],
+    },
+  },
+  {
     files: ['src/**/*.ts'],
     plugins: { fitness: { rules: { 'own-tables': ownTables.rule } } },
     rules: { 'fitness/own-tables': 'error' },

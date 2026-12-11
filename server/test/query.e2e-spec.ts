@@ -1,6 +1,6 @@
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
-import { send } from './support/workouts';
+import { send } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
-import { type Method, send as sendTo } from './support/workouts';
+import { type Method, send as sendTo } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {

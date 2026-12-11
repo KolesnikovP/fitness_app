@@ -2,6 +2,7 @@
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { png } from './support/png';
+import { authed } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -19,7 +20,7 @@ describe('a request without a body, to a route that needs one, is validation_fai
   test('PATCH /users/me', async () => {
     const { token } = await signUp(app);
 
-    const res = await app.http.patch('/users/me').set('Authorization', `Bearer ${token}`);
+    const res = await authed(app, 'patch', '/users/me', token);
 
     expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
   });
@@ -28,11 +29,7 @@ describe('a request without a body, to a route that needs one, is validation_fai
 test('an empty body sent as JSON is no body, so validation_failed', async () => {
   const { token } = await signUp(app);
 
-  const res = await app.http
-    .patch('/users/me')
-    .set('Authorization', `Bearer ${token}`)
-    .set('Content-Type', 'application/json')
-    .send('');
+  const res = await authed(app, 'patch', '/users/me', token).set('Content-Type', 'application/json').send('');
 
   expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
 });
@@ -74,9 +71,7 @@ test('a multipart Content-Type is recognised whatever its case', async () => {
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
 
-  const res = await app.http
-    .put('/users/me/avatar')
-    .set('Authorization', `Bearer ${token}`)
+  const res = await authed(app, 'put', '/users/me/avatar', token)
     .set('Content-Type', `Multipart/Form-Data; boundary=${boundary}`)
     .send(body);
 

@@ -3,6 +3,7 @@ import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { execSql } from './support/database';
 import { canonicalExercise, createExercise, exercises, find, names } from './support/exercises';
+import { send } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -10,14 +11,8 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const get = (token: string, path: string) => {
-  const req = app.http.get(path);
-  return token ? req.set('Authorization', `Bearer ${token}`) : req;
-};
-const post = (token: string, path: string, body: object) => {
-  const req = app.http.post(path).send(body);
-  return token ? req.set('Authorization', `Bearer ${token}`) : req;
-};
+const get = (token: string, path: string) => send(app, 'get', path, token);
+const post = (token: string, path: string, body: object) => send(app, 'post', path, token, body);
 
 /** A valid create body, for tests that change one field of it. */
 const thing = { name: 'Thing', muscleGroup: 'chest', equipmentType: 'barbell' };
