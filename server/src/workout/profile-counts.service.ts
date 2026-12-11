@@ -1,4 +1,4 @@
-// Ported from backend/internal/workout/profile.go.
+// The Profile counts the user module shows, worked out from Sessions.
 import { Inject, Injectable } from '@nestjs/common';
 import type { ProfileCounts } from '@fitness/contracts';
 

@@ -1,4 +1,3 @@
-// Ported from backend/internal/feed/list_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { png } from './support/png';

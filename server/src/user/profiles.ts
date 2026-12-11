@@ -5,8 +5,7 @@ import { type Database, InjectDatabase } from '../database/database.module';
 
 /**
  * What other modules may know about Profiles, without reading the profiles
- * table (ADR 0001). UserModule exports it; the workout module uses it, as
- * Go's workout.Profiles did.
+ * table (ADR 0001). UserModule exports it; the workout module uses it.
  */
 export interface Profiles {
   /** The unit the account sees weights in: "kg" until they choose during Onboarding, or with no Profile. */

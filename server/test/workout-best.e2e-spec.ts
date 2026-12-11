@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/best_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { objects, workouts } from './support/workouts';

@@ -22,8 +22,7 @@ export type Photo = Upload;
  * the moment the Session is finished (ADR 0008). Its Session, with the stats
  * and Personal records as they are now (ADR 0007), comes from the workout
  * module through Sessions; this module never reads its tables. Nobody but
- * the owner sees a Post until the feed exists. Ported from
- * backend/internal/feed.
+ * the owner sees a Post until the feed exists.
  */
 @Injectable()
 export class FeedService {

@@ -1,5 +1,5 @@
 // The program module's exported Routines, which the workout module uses.
-// Go tested it only through the workout module's tests; these pin it here.
+// Tested here, as its users inject it, as well as through the workout routes.
 import { ROUTINES, type Routines, type SlotInput } from '../src/program/routines';
 import { accountId, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';

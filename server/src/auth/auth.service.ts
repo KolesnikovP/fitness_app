@@ -12,7 +12,7 @@ import { Tokens } from './tokens';
 const MIN_PASSWORD_LENGTH = 8;
 /** bcrypt ignores anything past 72 bytes. */
 const MAX_PASSWORD_BYTES = 72;
-/** Go's bcrypt.DefaultCost. */
+/** bcrypt's usual default cost. */
 const BCRYPT_COST = 10;
 
 /**
@@ -21,7 +21,7 @@ const BCRYPT_COST = 10;
  */
 const dummyHash = bcrypt.hashSync('dummy-password', BCRYPT_COST);
 
-/** Owns accounts: sign-up, login and bearer tokens. Ported from backend/internal/auth/service.go. */
+/** Owns accounts: sign-up, login and bearer tokens. */
 @Injectable()
 export class AuthService implements Accounts {
   constructor(
@@ -36,7 +36,7 @@ export class AuthService implements Accounts {
     if (!emailSchema.safeParse(email).success) {
       throw new ApiError(400, 'invalid_email', 'Enter a valid email address.');
     }
-    // Go measured the password in bytes.
+    // Measured in bytes, the unit of bcrypt's 72-byte limit.
     const bytes = Buffer.byteLength(password, 'utf8');
     if (bytes < MIN_PASSWORD_LENGTH || bytes > MAX_PASSWORD_BYTES) {
       throw new ApiError(400, 'invalid_password', 'Password must be 8 to 72 characters.');

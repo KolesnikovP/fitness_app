@@ -88,7 +88,7 @@ function validRpe(rpe: number | null): boolean {
   return rpe === null || (rpe >= MIN_RPE && rpe <= MAX_RPE && rpe * 2 === Math.trunc(rpe * 2));
 }
 
-/** A Set as the client sent it, validated in Go's order; throws the ApiError for the first rule it breaks. */
+/** A Set as the client sent it, validated field by field; throws the ApiError for the first rule it breaks. */
 export function validSet(body: SaveSet): q.SetValues {
   const weight = body.weight ?? null;
   if (weight === null || weight < 0 || weight > MAX_WEIGHT) {
@@ -165,9 +165,9 @@ function plannedSets(sets: SessionSet[]): SessionSet[] {
   return planned.length === 0 ? sets : planned;
 }
 
-/** A Go RFC 3339 time, as Go's time.Parse(time.RFC3339, s) read one, in nanoseconds since the epoch; undefined if it isn't one. */
+/** An RFC 3339 time, in nanoseconds since the epoch; undefined if it isn't one. */
 export function parseRfc3339(s: string): bigint | undefined {
-  // As Go 1.26 parses it: its strict checks are off, so it takes a one-digit
+  // Leniently: it takes a one-digit
   // hour, a comma before the fraction, any number of fraction digits (keeping
   // nine), and an offset up to 24:60; but T and Z only in upper case.
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d+))?(?:(Z)|([+-])(\d{2}):(\d{2}))$/.exec(s);
@@ -194,7 +194,6 @@ export function parseRfc3339(s: string): bigint | undefined {
  * Muscle groups come from the exercise module through Exercises, Routines
  * from the program module through Routines, and the Unit preference from the
  * user module through Profiles; this module never reads their tables.
- * Ported from backend/internal/workout.
  */
 @Injectable()
 export class WorkoutService implements Sessions {
@@ -645,7 +644,7 @@ export class WorkoutService implements Sessions {
       ]),
       ...setRows.map((s) => s.exercise_id),
     ]);
-    // As in Go, an Exercise the caller can no longer see is named "".
+    // An Exercise the caller can no longer see is named "".
     const nameOf = (exerciseId: string) => names.get(exerciseId) ?? '';
 
     const sets = new Map<string, SessionSet[]>();

@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/tiers_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { execSql } from './support/database';

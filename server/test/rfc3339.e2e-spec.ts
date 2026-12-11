@@ -1,6 +1,5 @@
-// GET /workouts/totals reads its bounds as Go's time.Parse(time.RFC3339, …)
-// does. Each expected value is Go 1.26's own answer, in nanoseconds since the
-// epoch, or undefined where Go refused the string.
+// How GET /workouts/totals reads its bounds. Each expected value is in
+// nanoseconds since the epoch, or undefined where the string is refused.
 import { parseRfc3339 } from '../src/workout/workout.service';
 
 test.each([
@@ -34,6 +33,6 @@ test.each([
   ['2026-11-05T15:30:00Z ', undefined],
   [' 2026-11-05T15:30:00Z', undefined],
   ['2026-11-05T15:30:00.000000001-00:00', 1793892600000000001n],
-])('parseRfc3339(%j) is %s, as in Go', (s, want) => {
+])('parseRfc3339(%j) is %s', (s, want) => {
   expect(parseRfc3339(s)).toBe(want);
 });

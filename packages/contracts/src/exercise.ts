@@ -77,7 +77,7 @@ export type ExerciseListQuery = z.infer<typeof exerciseListQuerySchema>;
 
 /**
  * The body of POST /exercises. Any field may be left out or null, which the
- * server reads as empty, as Go did, and so may an item of either list. The
+ * server reads as empty, and so may an item of either list. The
  * rules about values (a name of 1 to 100 characters, a known Muscle group and
  * Equipment type, distinct Secondary muscles, at most 20 steps of 1 to 500
  * characters) are the server's, with their own error codes.

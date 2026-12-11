@@ -1,4 +1,3 @@
-// Ported from backend/internal/program/program_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { canonicalExercise, createExercise } from './support/exercises';
@@ -344,10 +343,10 @@ describe('RoutineBodies', () => {
     expect([res.status, errorCode(res)]).toEqual([400, 'validation_failed']);
   });
 
-  test('rounds a target weight to the hundredth as Go did, through float8', async () => {
+  test('rounds a target weight to the hundredth through float8', async () => {
     const { token } = await signUp(app);
 
-    // Rounded from its text, this double would store 2.00; Go sent it as float8, which stores 2.01.
+    // Rounded from its text, this double would store 2.00; sent as float8, it stores 2.01.
     const res = await send('post', token, '/routines', {
       name: 'R',
       slots: [{ ...(await slot(token, 'Deadlift')), targetWeight: 2.0049999999999995 }],

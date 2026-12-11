@@ -18,7 +18,7 @@ export type Avatar = Upload<ImageType>;
 /**
  * Owns profiles: the User's name and avatar, and settings such as the Unit
  * preference. It reads emails through the auth module's Accounts, never the
- * accounts table. Ported from backend/internal/user.
+ * accounts table.
  */
 @Injectable()
 export class UserService {
@@ -50,8 +50,8 @@ export class UserService {
       }
     }
 
-    // updated_at is the database's now(), as in Go: it is bookkeeping, and
-    // no response shows it.
+    // updated_at is the database's now(), not the Clock's: it is
+    // bookkeeping, and no response shows it.
     const result = await this.db
       .updateTable('profiles')
       .set({ unit_preference: unitPreference.data, name, updated_at: sql`now()` })
@@ -71,7 +71,7 @@ export class UserService {
         oc.column('account_id').doUpdateSet({
           content_type: (eb) => eb.ref('excluded.content_type'),
           data: (eb) => eb.ref('excluded.data'),
-          // The database's now(), as in Go. It also makes the avatar's new URL.
+          // The database's now(). It also makes the avatar's new URL.
           updated_at: sql`now()`,
         }),
       )

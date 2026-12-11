@@ -31,9 +31,9 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { WorkoutService } from './workout.service';
 
 /**
- * Ported from backend/internal/workout/workout.go, stats.go, records.go,
- * progress.go and name.go. A path's ids that aren't UUIDs are not found, each
- * with its own error, found in the order Go's handlers checked them.
+ * Sessions, their Exercises and Sets, and the stats, records and progress
+ * worked out from them. A path's ids that aren't UUIDs are not found, each
+ * with its own error.
  */
 @Controller('workouts')
 export class WorkoutController {

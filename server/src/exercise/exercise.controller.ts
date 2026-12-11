@@ -16,7 +16,7 @@ import { storedFile } from '../common/utils/stored-file';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { ExerciseService, type MediaKind } from './exercise.service';
 
-/** Ported from backend/internal/exercise/exercise.go and media.go. */
+/** The Exercise library, Custom exercises and their media. */
 @Controller('exercises')
 export class ExerciseController {
   constructor(private readonly exercises: ExerciseService) {}

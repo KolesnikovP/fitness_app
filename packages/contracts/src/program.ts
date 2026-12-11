@@ -66,8 +66,8 @@ export type RoutineList = z.infer<typeof routineListSchema>;
 
 /**
  * An Exercise slot as the client sends it. Any field may be left out or
- * null, as in Go: a missing number is out of range, a missing string is
- * empty. The numbers that Go read as int32 must be whole and fit one; the
+ * null: a missing number is out of range, a missing string is empty. The
+ * numbers stored as int32 must be whole and fit one; the
  * rules about values (ranges, kg or lb, a known Exercise) are the server's,
  * with their own error codes.
  */
@@ -87,8 +87,7 @@ export type SaveSlot = z.infer<typeof saveSlotSchema>;
 
 /**
  * The body of POST /routines and PUT /routines/{id}: a name of 1 to 100
- * characters and 1 to 50 slots, in order. A null slot reads as an empty one,
- * as in Go.
+ * characters and 1 to 50 slots, in order. A null slot reads as an empty one.
  */
 export const saveRoutineSchema = z.strictObject({
   name: z.string().nullish(),

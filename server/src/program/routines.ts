@@ -26,7 +26,7 @@ export interface SlotInput {
 /**
  * What other modules may do with Routines, without reading the program
  * module's tables (ADR 0001). ProgramModule exports it; the workout module
- * uses it, as Go's workout.Routines did. Ids must be UUIDs.
+ * uses it. Ids must be UUIDs.
  */
 export interface Routines {
   /**

@@ -13,7 +13,7 @@ import { ProgramModule } from './program/program.module';
 import { UserModule } from './user/user.module';
 import { WorkoutModule } from './workout/workout.module';
 
-// Each domain module, ported from backend/ (docs/adr/0009-backend-is-nestjs.md).
+// Each domain module (docs/adr/0009-backend-is-nestjs.md).
 @Module({
   imports: [
     AppConfigModule,

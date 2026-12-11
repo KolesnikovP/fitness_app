@@ -1,4 +1,3 @@
-// Ported from backend/internal/user/counts_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { profileCounts as counts, setSessionTimes, workouts } from './support/workouts';
@@ -110,7 +109,7 @@ describe.each([
     await wantCounts(await counts(app, token, 'America/Chicago'), 2, 0, 2);
   });
 
-  // Not in counts_test.go: CODING_STANDARDS.md asks for a zone ahead of UTC
+  // CODING_STANDARDS.md asks for a zone ahead of UTC
   // as well as one behind.
   test('weeks start on Monday where the User is, ahead of UTC too', async () => {
     const { token } = await signUp(app);

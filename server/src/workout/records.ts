@@ -1,5 +1,4 @@
-// Ported from backend/internal/workout/records.go: Personal records, Record
-// tiers and Bests, worked out from Sets.
+// Personal records, Record tiers and Bests, worked out from Sets.
 //
 // Personal records are worked out from the User's Sets each time they're
 // read, never stored (ADR 0007), so correcting a Set adds or removes them.
