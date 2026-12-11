@@ -1,11 +1,11 @@
-import { Body, Controller, Delete, Get, Patch, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Put, type StreamableFile } from '@nestjs/common';
 import { type Post, type PostList, type UpdatePost, updatePostSchema } from '@fitness/contracts';
-import type { Request, Response } from 'express';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { IdParam } from '../common/decorators/id-param.decorator';
-import { sendImmutable } from '../common/utils/send-immutable';
-import { imageType, readUploadedFile } from '../common/utils/upload';
+import { Immutable } from '../common/decorators/immutable.decorator';
+import { AcceptsUpload, type ImageType, type Upload, UploadedImage } from '../common/decorators/upload.decorator';
+import { storedFile } from '../common/utils/stored-file';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { FeedService } from './feed.service';
 
@@ -38,11 +38,13 @@ export class FeedController {
 
   /** Sets a Post's Progress photo, replacing any earlier one. The file is the "file" field of a multipart form. */
   @Put(':id/photo')
-  setPhoto(@AccountId() callerId: string, @IdParam('id') id: string, @Req() req: Request): Promise<Post> {
-    return this.feed.setPhoto(callerId, id, async () => {
-      const data = await readUploadedFile(req);
-      return { contentType: imageType(data), data };
-    });
+  @AcceptsUpload()
+  setPhoto(
+    @AccountId() callerId: string,
+    @IdParam('id') id: string,
+    @UploadedImage() photo: Upload<ImageType>,
+  ): Promise<Post> {
+    return this.feed.setPhoto(callerId, id, photo);
   }
 
   @Delete(':id/photo')
@@ -52,7 +54,8 @@ export class FeedController {
 
   /** A Post's Progress photo. Its URL changes whenever it does, so clients may cache it forever. */
   @Get(':id/photo')
-  async photo(@AccountId() callerId: string, @IdParam('id') id: string, @Res() res: Response): Promise<void> {
-    sendImmutable(res, await this.feed.photo(callerId, id));
+  @Immutable()
+  async photo(@AccountId() callerId: string, @IdParam('id') id: string): Promise<StreamableFile> {
+    return storedFile(await this.feed.photo(callerId, id));
   }
 }

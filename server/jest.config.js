@@ -5,9 +5,12 @@ module.exports = {
   testEnvironment: 'node',
   rootDir: 'src',
   testRegex: '.*\\.spec\\.ts$',
-  // kysely and Nest 12 ship only ES modules, which Jest's CommonJS runtime
-  // can't load, so SWC compiles them too.
+  // kysely, Nest 12 and file-type (which Nest's FileTypeValidator loads,
+  // with the packages it imports) ship only ES modules, which Jest's
+  // CommonJS runtime can't load, so SWC compiles them too.
   transform: { '^.+\\.(ts|js)$': ['@swc/jest'] },
-  transformIgnorePatterns: ['/node_modules/(?!(kysely|@nestjs)/)'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!(kysely|@nestjs|file-type|strtok3|token-types|@tokenizer|uint8array-extras|@borewit)/)',
+  ],
   passWithNoTests: true,
 };

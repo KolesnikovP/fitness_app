@@ -7,7 +7,7 @@ import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, trimSpace } from '../common/utils/text';
-import type { ImageType } from '../common/utils/upload';
+import type { ImageType } from '../common/decorators/upload.decorator';
 
 /** The most characters a User's name has. */
 const MAX_NAME_CHARS = 50;
@@ -96,7 +96,7 @@ export class UserService {
       .where('account_id', '=', accountId)
       .executeTakeFirst();
     if (!avatar) throw new ApiError(404, 'avatar_not_found', 'You have no avatar.');
-    // Only imageType() writes content_type.
+    // Only an UploadedImage() writes content_type.
     return { contentType: avatar.content_type as ImageType, data: avatar.data };
   }
 

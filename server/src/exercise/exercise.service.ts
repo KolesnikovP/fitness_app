@@ -12,7 +12,7 @@ import { sql } from 'kysely';
 import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
-import { mediaType, type MediaType } from '../common/utils/upload';
+import type { MediaType } from '../common/decorators/upload.decorator';
 import { charCount, trimSpace } from '../common/utils/text';
 import type { Exercises } from './exercises';
 
@@ -180,21 +180,14 @@ export class ExerciseService implements Exercises {
 
   /**
    * Sets the static image or the animated demo of the caller's own Custom
-   * exercise from the file readFile reads, replacing any earlier one of the
-   * same kind, and returns the exercise. A GIF is the animated demo;
-   * anything else is the static image. As in Go, the exercise is checked
-   * before the file is read.
+   * exercise, replacing any earlier one of the same kind, and returns the
+   * exercise. A GIF is the animated demo; anything else is the static image.
    */
-  async setMedia(callerId: string, id: string, readFile: () => Promise<Buffer>): Promise<Exercise> {
+  async setMedia(callerId: string, id: string, { contentType, data }: Media): Promise<Exercise> {
     const exercise = await this.get(callerId, id);
     // A visible Custom exercise is always the caller's own.
     if (!exercise.isCustom) {
       throw new ApiError(403, 'exercise_not_editable', 'Only your own custom exercises can be changed.');
-    }
-    const data = await readFile();
-    const contentType = mediaType(data);
-    if (contentType === undefined) {
-      throw new ApiError(415, 'unsupported_media_type', 'Upload a PNG, JPEG, WebP or GIF image.');
     }
 
     await this.db
@@ -222,7 +215,7 @@ export class ExerciseService implements Exercises {
       .where('kind', '=', kind)
       .executeTakeFirst();
     if (!media) throw new ApiError(404, 'media_not_found', 'This exercise has no such media.');
-    // Only mediaType() writes content_type.
+    // Only an UploadedMedia() writes content_type.
     return { contentType: media.content_type as MediaType, data: media.data };
   }
 

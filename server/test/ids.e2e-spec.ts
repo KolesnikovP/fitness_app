@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
-import { type Method, send as sendTo } from './support/http';
+import { authed, type Method, send as sendTo } from './support/http';
+import { png } from './support/png';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -11,7 +12,13 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-const send = (method: Method, token: string, path: string) => sendTo(app, method, path, token, {});
+/** Sends method path with a body it takes: an image to an upload route, {} to any other. */
+function send(method: Method, token: string, path: string) {
+  const isUpload = (method === 'post' && path.endsWith('/media')) || (method === 'put' && path.endsWith('/photo'));
+  return isUpload
+    ? authed(app, method, path, token).attach('file', png([255, 0, 0, 255]), 'upload')
+    : sendTo(app, method, path, token, {});
+}
 
 const ID = randomUUID();
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Inject, Patch, Put, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Patch, Put, Query, type StreamableFile } from '@nestjs/common';
 import {
   type Me,
   type ProfileCounts,
@@ -7,13 +7,13 @@ import {
   type UpdateMe,
   updateMeSchema,
 } from '@fitness/contracts';
-import type { Request, Response } from 'express';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { Clock } from '../common/clock';
 import { ApiError } from '../common/exceptions/api-error';
-import { sendImmutable } from '../common/utils/send-immutable';
-import { imageType, readUploadedFile } from '../common/utils/upload';
+import { Immutable } from '../common/decorators/immutable.decorator';
+import { AcceptsUpload, type ImageType, type Upload, UploadedImage } from '../common/decorators/upload.decorator';
+import { storedFile } from '../common/utils/stored-file';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { loadLocation } from '../common/utils/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
@@ -40,9 +40,9 @@ export class UserController {
 
   /** Sets the caller's avatar, replacing any earlier one. The file is the "file" field of a multipart form. */
   @Put('avatar')
-  async setAvatar(@AccountId() accountId: string, @Req() req: Request): Promise<Me> {
-    const data = await readUploadedFile(req);
-    return this.users.setAvatar(accountId, { contentType: imageType(data), data });
+  @AcceptsUpload()
+  setAvatar(@AccountId() accountId: string, @UploadedImage() avatar: Upload<ImageType>): Promise<Me> {
+    return this.users.setAvatar(accountId, avatar);
   }
 
   @Delete('avatar')
@@ -52,8 +52,9 @@ export class UserController {
 
   /** The caller's avatar. Its URL changes whenever it does, so clients may cache it forever. */
   @Get('avatar')
-  async avatar(@AccountId() accountId: string, @Res() res: Response): Promise<void> {
-    sendImmutable(res, await this.users.avatar(accountId));
+  @Immutable()
+  async avatar(@AccountId() accountId: string): Promise<StreamableFile> {
+    return storedFile(await this.users.avatar(accountId));
   }
 
   /** The caller's Profile counts, with weeks starting on Monday in ?timeZone, the IANA time zone the User is in. */

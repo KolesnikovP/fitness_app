@@ -65,11 +65,10 @@ export class FeedService {
 
   /**
    * Sets the Progress photo of one of the caller's Posts, replacing any
-   * earlier one. readPhoto reads it, once the Post is found.
+   * earlier one.
    */
-  async setPhoto(callerId: string, id: string, readPhoto: () => Promise<Photo>): Promise<Post> {
+  async setPhoto(callerId: string, id: string, { contentType, data }: Photo): Promise<Post> {
     const session = await this.loadSession(callerId, id);
-    const { contentType, data } = await readPhoto();
     await this.db.transaction().execute(async (trx) => {
       await q.ensurePost(trx, { sessionId: session.id, accountId: callerId });
       await q.upsertPhoto(trx, { sessionId: session.id, contentType, data });

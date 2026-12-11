@@ -1560,11 +1560,7 @@ const handlers = [
   http.post('*/exercises/:id/media', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const exercise = visibleExercise(account, params.id);
-    if (!exercise) return error(404, 'exercise_not_found', 'Exercise not found.');
-    if (!exercise.isCustom) {
-      return error(403, 'exercise_not_editable', 'Only your own custom exercises can be changed.');
-    }
+    // As the real API, the file is checked before the exercise is looked up.
     // MSW parses the body with Node's FormData; the global type is React Native's.
     const form = (await request.formData()) as unknown as { get(name: string): unknown };
     const file = form.get('file');
@@ -1574,6 +1570,11 @@ const handlers = [
     // The real API sniffs the bytes; a fake file only has its declared type.
     const kind = MEDIA_KINDS[file.type];
     if (!kind) return error(415, 'unsupported_media_type', 'Upload a PNG, JPEG, WebP or GIF image.');
+    const exercise = visibleExercise(account, params.id);
+    if (!exercise) return error(404, 'exercise_not_found', 'Exercise not found.');
+    if (!exercise.isCustom) {
+      return error(403, 'exercise_not_editable', 'Only your own custom exercises can be changed.');
+    }
 
     fakeApi.uploads.push({ exerciseId: exercise.id, fileName: file.name, type: file.type });
     const url = `/exercises/${exercise.id}/${kind}?v=${fakeApi.uploads.length}`;
@@ -1624,8 +1625,7 @@ const handlers = [
   http.put('*/posts/:id/photo', async ({ request, params }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    const { session, response } = ownPost(account, params.id);
-    if (!session) return response;
+    // As the real API, the file is checked before the Post is looked up.
     const form = (await request.formData()) as unknown as { get(name: string): unknown };
     const file = form.get('file');
     if (!(file instanceof File)) {
@@ -1634,6 +1634,8 @@ const handlers = [
     if (MEDIA_KINDS[file.type] !== 'image') {
       return error(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image.');
     }
+    const { session, response } = ownPost(account, params.id);
+    if (!session) return response;
     fakeApi.photoUploads.push({ postId: session.id, fileName: file.name, type: file.type });
     const photoUrl = `/posts/${session.id}/photo?v=${fakeApi.photoUploads.length}`;
     posts.set(session.id, { ...fakeApi.post(session.id), photoUrl });
