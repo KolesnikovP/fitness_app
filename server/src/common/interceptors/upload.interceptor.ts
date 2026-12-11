@@ -23,9 +23,10 @@ export function mediaTooLarge(): ApiError {
 
 /**
  * Reads the "file" field of a multipart form into memory, stopping at
- * MAX_UPLOAD_BYTES: FileInterceptor, with its errors in the API's codes. A
- * file past the limit is media_too_large; a body multer can't read as a form
- * with one "file" file is missing_file. A request that isn't a multipart form
+ * MAX_UPLOAD_BYTES: FileInterceptor, with the errors it reports as Nest
+ * exceptions in the API's codes. A file past the limit is media_too_large;
+ * a form FileInterceptor refuses (a malformed one, a file in another field,
+ * a second "file") is missing_file. A request that isn't a multipart form
  * passes with no file, for the file's pipes to refuse.
  */
 @Injectable()

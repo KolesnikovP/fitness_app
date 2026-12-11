@@ -5,7 +5,7 @@ import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
 import { fetchFile } from './support/files';
 import { gif } from './support/gif';
-import { authed, type Method } from './support/http';
+import { authed, type Method, uploadFile } from './support/http';
 import { jpeg, webp } from './support/images';
 import { png } from './support/png';
 import { workouts } from './support/workouts';
@@ -26,6 +26,8 @@ interface Route {
   prepare(token: string): Promise<{ path: string; urlField: string }>;
   /** The message of unsupported_media_type. */
   typeMessage: string;
+  /** Whether a GIF is taken: only Exercise media has an animated demo. */
+  takesGif: boolean;
 }
 
 const routes: Route[] = [
@@ -34,6 +36,7 @@ const routes: Route[] = [
     method: 'put',
     prepare: async () => ({ path: '/users/me/avatar', urlField: 'avatarUrl' }),
     typeMessage: 'Upload a PNG, JPEG or WebP image.',
+    takesGif: false,
   },
   {
     name: 'Exercise media',
@@ -43,6 +46,7 @@ const routes: Route[] = [
       return { path: `/exercises/${id}/media`, urlField: 'imageUrl' };
     },
     typeMessage: 'Upload a PNG, JPEG, WebP or GIF image.',
+    takesGif: true,
   },
   {
     name: 'a Progress photo',
@@ -52,6 +56,7 @@ const routes: Route[] = [
       return { path: `/posts/${id}/photo`, urlField: 'photoUrl' };
     },
     typeMessage: 'Upload a PNG, JPEG or WebP image.',
+    takesGif: false,
   },
 ];
 
@@ -64,7 +69,8 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
     const { token } = await signUp(app);
     return { token, ...(await prepare(token)) };
   }
-  const upload = (token: string, path: string) => authed(app, method, path, token);
+  const request = (token: string, path: string) => authed(app, method, path, token);
+  const upload = (token: string, path: string, data: Buffer) => uploadFile(app, method, path, token, data);
 
   test.each([
     ['a PNG', png(RED), 'image/png'],
@@ -73,7 +79,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   ])('takes %s, and serves it back with its type, cached for good', async (_, data, contentType) => {
     const { token, path, urlField } = await setUp();
 
-    const res = await upload(token, path).attach('file', data, 'upload');
+    const res = await upload(token, path, data);
 
     expect(res.status).toBe(200);
     const served = await fetchFile(app, token, res.body[urlField]);
@@ -83,7 +89,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   test('takes a file of exactly 10 MB', async () => {
     const { token, path } = await setUp();
 
-    const res = await upload(token, path).attach('file', pngOfSize(10 * MB), 'upload');
+    const res = await upload(token, path, pngOfSize(10 * MB));
 
     expect(res.status).toBe(200);
   });
@@ -94,7 +100,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   ])('refuses a file %s as media_too_large', async (_, bytes) => {
     const { token, path } = await setUp();
 
-    const res = await upload(token, path).attach('file', pngOfSize(bytes), 'upload');
+    const res = await upload(token, path, pngOfSize(bytes));
 
     expect([res.status, res.body]).toEqual([
       413,
@@ -105,7 +111,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   test('refuses a file that is not an image as unsupported_media_type', async () => {
     const { token, path } = await setUp();
 
-    const res = await upload(token, path).attach('file', Buffer.from('just some text, not an image'), 'upload');
+    const res = await upload(token, path, Buffer.from('just some text, not an image'));
 
     expect([res.status, res.body]).toEqual([415, { error: { code: 'unsupported_media_type', message: typeMessage } }]);
   });
@@ -113,7 +119,7 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   test('refuses a file named and sent as a PNG whose bytes are not one', async () => {
     const { token, path } = await setUp();
 
-    const res = await upload(token, path).attach('file', Buffer.from('just some text, not an image'), {
+    const res = await request(token, path).attach('file', Buffer.from('just some text, not an image'), {
       filename: 'photo.png',
       contentType: 'image/png',
     });
@@ -124,20 +130,21 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   test('refuses an empty file as unsupported_media_type', async () => {
     const { token, path } = await setUp();
 
-    const res = await upload(token, path).attach('file', Buffer.alloc(0), 'upload');
+    const res = await upload(token, path, Buffer.alloc(0));
 
     expect([res.status, errorCode(res)]).toEqual([415, 'unsupported_media_type']);
   });
 
+  type Request = ReturnType<typeof request>;
   test.each([
-    ['no body', (req: ReturnType<typeof upload>) => req],
-    ['a JSON body', (req: ReturnType<typeof upload>) => req.send({ file: 'x' })],
-    ['a form without a "file" field', (req: ReturnType<typeof upload>) => req.attach('photo', png(RED), 'upload')],
-    ['a "file" field that is text, not a file', (req: ReturnType<typeof upload>) => req.field('file', 'x')],
+    ['no body', (req: Request) => req],
+    ['a JSON body', (req: Request) => req.send({ file: 'x' })],
+    ['a form without a "file" field', (req: Request) => req.attach('photo', png(RED), 'upload')],
+    ['a "file" field that is text, not a file', (req: Request) => req.field('file', 'x')],
   ])('refuses %s as missing_file', async (_, withBody) => {
     const { token, path } = await setUp();
 
-    const res = await withBody(upload(token, path));
+    const res = await withBody(request(token, path));
 
     expect([res.status, res.body]).toEqual([
       400,
@@ -146,11 +153,23 @@ describe.each(routes)('uploading $name', ({ method, prepare, typeMessage }) => {
   });
 });
 
+test.each(routes.filter((r) => !r.takesGif))(
+  'uploading $name refuses a GIF as unsupported_media_type',
+  async ({ method, prepare, typeMessage }) => {
+    const { token } = await signUp(app);
+    const { path } = await prepare(token);
+
+    const res = await uploadFile(app, method, path, token, gif());
+
+    expect([res.status, res.body]).toEqual([415, { error: { code: 'unsupported_media_type', message: typeMessage } }]);
+  },
+);
+
 test('Exercise media takes a GIF too', async () => {
   const { token } = await signUp(app);
   const { id } = await createExercise(app, token, 'GIF Move', 'abs', 'other');
 
-  const res = await authed(app, 'post', `/exercises/${id}/media`, token).attach('file', gif(), 'upload');
+  const res = await uploadFile(app, 'post', `/exercises/${id}/media`, token, gif());
 
   expect(res.status).toBe(200);
   const served = await fetchFile(app, token, res.body.animatedDemoUrl);

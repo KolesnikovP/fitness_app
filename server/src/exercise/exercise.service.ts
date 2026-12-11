@@ -12,7 +12,7 @@ import { sql } from 'kysely';
 import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
-import type { MediaType } from '../common/decorators/upload.decorator';
+import type { MediaType, Upload } from '../common/decorators/upload.decorator';
 import { charCount, trimSpace } from '../common/utils/text';
 import type { Exercises } from './exercises';
 
@@ -283,10 +283,7 @@ function toExercise(row: ExerciseRow): Exercise {
 export type MediaKind = 'image' | 'animated_demo';
 
 /** An Exercise's image or animated demo, as uploaded. */
-export interface Media {
-  contentType: MediaType;
-  data: Buffer;
-}
+export type Media = Upload<MediaType>;
 
 /** A GIF is the animated demo; everything else is the static image. */
 const mediaKind = (contentType: MediaType): MediaKind => (contentType === 'image/gif' ? 'animated_demo' : 'image');

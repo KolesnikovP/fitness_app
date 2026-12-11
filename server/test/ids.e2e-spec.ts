@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
-import { authed, type Method, send as sendTo } from './support/http';
+import { type Method, send as sendTo, uploadFile } from './support/http';
 import { png } from './support/png';
 
 let app: TestApp;
@@ -12,15 +12,12 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-/** Sends method path with a body it takes: an image to an upload route, {} to any other. */
-function send(method: Method, token: string, path: string) {
-  const isUpload = (method === 'post' && path.endsWith('/media')) || (method === 'put' && path.endsWith('/photo'));
-  return isUpload
-    ? authed(app, method, path, token).attach('file', png([255, 0, 0, 255]), 'upload')
-    : sendTo(app, method, path, token, {});
-}
+const send = (method: Method, token: string, path: string) => sendTo(app, method, path, token, {});
 
 const ID = randomUUID();
+
+/** The routes that take an upload, which are sent an image rather than {}. */
+const UPLOADS = new Set(['post /exercises/:x/media', 'put /posts/:x/photo']);
 
 // Every route with an id in its path, each id in turn malformed, the others well-formed.
 const routes: [Method, string][] = [
@@ -62,7 +59,11 @@ const routes: [Method, string][] = [
 test.each(routes)('%s %s answers a malformed id with not_found', async (method, route) => {
   const { token } = await signUp(app);
 
-  const res = await send(method, token, route.replace(':x', 'not-a-uuid').replace(':id', ID));
+  const path = route.replace(':x', 'not-a-uuid').replace(':id', ID);
+
+  const res = UPLOADS.has(`${method} ${route}`)
+    ? await uploadFile(app, method, path, token, png([255, 0, 0, 255]))
+    : await send(method, token, path);
 
   expect([res.status, errorCode(res)]).toEqual([404, 'not_found']);
 });

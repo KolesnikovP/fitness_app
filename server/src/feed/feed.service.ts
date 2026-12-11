@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Post, PostList, Session, UpdatePost } from '@fitness/contracts';
 
 import { type Database, InjectDatabase } from '../database/database.module';
+import type { Upload } from '../common/decorators/upload.decorator';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount } from '../common/utils/text';
 import { SESSIONS, type Sessions } from '../workout/sessions';
@@ -13,10 +14,7 @@ const MAX_CAPTION_CHARS = 2200;
 const postNotFound = () => new ApiError(404, 'post_not_found', 'Post not found.');
 
 /** A Post's Progress photo: an image, as uploaded. */
-export interface Photo {
-  contentType: string;
-  data: Buffer;
-}
+export type Photo = Upload;
 
 /**
  * Owns Posts: a finished Session as the User shows it, with an optional

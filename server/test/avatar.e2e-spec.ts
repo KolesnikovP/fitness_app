@@ -3,7 +3,7 @@ import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
-import { authed } from './support/http';
+import { authed, uploadFile } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -16,7 +16,7 @@ const BLUE: [number, number, number, number] = [0, 0, 255, 255];
 
 /** PUTs data as the "file" field of a multipart form. token may be empty. */
 function upload(token: string, data: Buffer) {
-  return authed(app, 'put', '/users/me/avatar', token).attach('file', data, 'upload');
+  return uploadFile(app, 'put', '/users/me/avatar', token, data);
 }
 
 const getMe = (token: string) => authed(app, 'get', '/users/me', token);

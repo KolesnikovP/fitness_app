@@ -154,6 +154,9 @@ const CANONICAL: [name: string, muscleGroup: MuscleGroup, equipmentType: Equipme
   ['Push-up', 'chest', 'bodyweight'],
 ];
 
+/** The most an uploaded file may be, as on the server. */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 const MEDIA_KINDS: Record<string, 'image' | 'animated_demo'> = {
   'image/png': 'image',
   'image/jpeg': 'image',
@@ -1459,7 +1462,8 @@ const handlers = [
     if (!(file instanceof File)) {
       return error(400, 'missing_file', 'Send the file as the "file" field of a multipart form.');
     }
-    if (MEDIA_KINDS[file.type] !== 'image') {
+    if (file.size > MAX_UPLOAD_BYTES) return error(413, 'media_too_large', 'Files must be 10 MB or smaller.');
+    if (file.size === 0 || MEDIA_KINDS[file.type] !== 'image') {
       return error(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image.');
     }
     fakeApi.avatarUploads.push({ accountId: account.id, fileName: file.name, type: file.type });
@@ -1567,8 +1571,9 @@ const handlers = [
     if (!(file instanceof File)) {
       return error(400, 'missing_file', 'Send the file as the "file" field of a multipart form.');
     }
+    if (file.size > MAX_UPLOAD_BYTES) return error(413, 'media_too_large', 'Files must be 10 MB or smaller.');
     // The real API sniffs the bytes; a fake file only has its declared type.
-    const kind = MEDIA_KINDS[file.type];
+    const kind = file.size === 0 ? undefined : MEDIA_KINDS[file.type];
     if (!kind) return error(415, 'unsupported_media_type', 'Upload a PNG, JPEG, WebP or GIF image.');
     const exercise = visibleExercise(account, params.id);
     if (!exercise) return error(404, 'exercise_not_found', 'Exercise not found.');
@@ -1631,7 +1636,8 @@ const handlers = [
     if (!(file instanceof File)) {
       return error(400, 'missing_file', 'Send the file as the "file" field of a multipart form.');
     }
-    if (MEDIA_KINDS[file.type] !== 'image') {
+    if (file.size > MAX_UPLOAD_BYTES) return error(413, 'media_too_large', 'Files must be 10 MB or smaller.');
+    if (file.size === 0 || MEDIA_KINDS[file.type] !== 'image') {
       return error(415, 'unsupported_media_type', 'Upload a PNG, JPEG or WebP image.');
     }
     const { session, response } = ownPost(account, params.id);

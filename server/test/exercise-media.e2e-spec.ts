@@ -5,7 +5,7 @@ import { canonicalExercise, createExercise } from './support/exercises';
 import { gif } from './support/gif';
 import { fetchFile } from './support/files';
 import { png } from './support/png';
-import { authed } from './support/http';
+import { authed, uploadFile } from './support/http';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -17,7 +17,7 @@ const RED: [number, number, number, number] = [255, 0, 0, 255];
 
 /** POSTs data as the "file" field of a multipart form. */
 function upload(token: string, exerciseId: string, data: Buffer) {
-  return authed(app, 'post', `/exercises/${exerciseId}/media`, token).attach('file', data, 'upload');
+  return uploadFile(app, 'post', `/exercises/${exerciseId}/media`, token, data);
 }
 
 describe('ExerciseMedia', () => {
