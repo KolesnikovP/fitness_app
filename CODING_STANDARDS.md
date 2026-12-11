@@ -24,4 +24,6 @@ Judgement calls for review. `npm run lint`, `typecheck` and `format:check` alrea
 
 ## Wording
 
+- **A comment states what the code beside it does, and nothing it doesn't.** For each comment the diff adds or rewords, check every claim (an order, a reason, what a caller or a doc says) against the code or doc it names. Flag a claim the code doesn't bear out. A cited ADR or ticket must say what the comment says it does.
+
 - **Glossary terms, unless the ticket decided otherwise.** Code names, test names and on-screen copy use the terms in `CONTEXT.md` and avoid its _Avoid_ list. A ticket's **Decided** section can set an on-screen label that differs, such as "Best 1RM" for Estimated 1RM or a "How to" tab. Read the originating ticket before flagging a label, and flag the label only when no decision covers it.

@@ -12,6 +12,7 @@ if echo "$staged" | grep -qE '^(client|packages)/'; then
 fi
 
 if echo "$staged" | grep -qE '^(server|packages)/'; then
-  (cd packages/contracts && npm run typecheck) &&
+  npm run -s check:no-go &&
+    (cd packages/contracts && npm run typecheck) &&
     (cd server && npm run typecheck && npm run lint && npm test) || exit 1
 fi
