@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put } from '@nestjs/common';
 import { type Routine, type RoutineList, type SaveRoutine, saveRoutineSchema } from '@fitness/contracts';
 
 import { AccountId } from '../common/decorators/account-id.decorator';
@@ -18,7 +18,6 @@ export class ProgramController {
   }
 
   @Post()
-  @HttpCode(201)
   create(
     @AccountId() callerId: string,
     @Body(new ZodValidationPipe(saveRoutineSchema)) body: SaveRoutine,
@@ -42,8 +41,9 @@ export class ProgramController {
   }
 
   /** Deletes a Routine. Sessions started from it are kept. */
+  // Nothing is left to send back, so it answers 204, not the 200 Nest gives an empty body.
   @Delete(':id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async delete(@AccountId() callerId: string, @IdParam('id') id: string): Promise<void> {
     if (!(await this.program.delete(callerId, id))) throw routineNotFound();
   }

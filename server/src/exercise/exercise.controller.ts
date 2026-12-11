@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Query, type StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, type StreamableFile } from '@nestjs/common';
 import {
   type CreateExercise,
   createExerciseSchema,
@@ -32,7 +32,6 @@ export class ExerciseController {
 
   /** A Custom exercise of the caller's own. */
   @Post()
-  @HttpCode(201)
   create(
     @AccountId() callerId: string,
     @Body(new ZodValidationPipe(createExerciseSchema)) body: CreateExercise,
@@ -46,9 +45,12 @@ export class ExerciseController {
     return this.exercises.get(callerId, id);
   }
 
-  /** Sets the image or animated demo of the caller's own Custom exercise. The file is the "file" field of a multipart form. */
+  /**
+   * Sets the image or animated demo of the caller's own Custom exercise. The file is the "file" field of a multipart form.
+   * It changes the Exercise rather than creating something, so it answers 200, not the 201 Nest gives a POST.
+   */
   @Post(':id/media')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   @AcceptsUpload()
   setMedia(
     @AccountId() callerId: string,

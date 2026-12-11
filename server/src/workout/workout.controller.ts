@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Patch, Post, Query } from '@nestjs/common';
 import {
   type AddExercise,
   addExerciseSchema,
@@ -41,7 +41,6 @@ export class WorkoutController {
 
   /** Starts a Session: freeform with no body, or from {"routineId": ...}. */
   @Post('sessions')
-  @HttpCode(201)
   start(
     @AccountId() callerId: string,
     @Body(new ZodValidationPipe(startSessionSchema)) body: StartSession,
@@ -99,7 +98,6 @@ export class WorkoutController {
   }
 
   @Post('sessions/:id/exercises')
-  @HttpCode(201)
   addExercise(
     @AccountId() callerId: string,
     @IdParam('id') id: string,
@@ -128,7 +126,6 @@ export class WorkoutController {
   }
 
   @Post('sessions/:id/exercises/:sessionExerciseId/sets')
-  @HttpCode(201)
   logSet(
     @AccountId() callerId: string,
     @IdParam('id') id: string,
@@ -158,7 +155,6 @@ export class WorkoutController {
   }
 
   @Post('sessions/:id/supersets')
-  @HttpCode(201)
   createSuperset(
     @AccountId() callerId: string,
     @IdParam('id') id: string,
@@ -176,20 +172,21 @@ export class WorkoutController {
     return this.workouts.ungroupSuperset(callerId, id, supersetId);
   }
 
+  // Finishing changes the Session rather than creating something, so it answers 200, not the 201 Nest gives a POST.
   @Post('sessions/:id/finish')
-  @HttpCode(200)
+  @HttpCode(HttpStatus.OK)
   finish(@AccountId() callerId: string, @IdParam('id') id: string): Promise<Session> {
     return this.workouts.finish(callerId, id);
   }
 
+  // Nothing is left to send back, so it answers 204, not the 200 Nest gives an empty body.
   @Delete('sessions/:id')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   discard(@AccountId() callerId: string, @IdParam('id') id: string): Promise<void> {
     return this.workouts.discard(callerId, id);
   }
 
   @Post('sessions/:id/routine')
-  @HttpCode(201)
   saveAsRoutine(
     @AccountId() callerId: string,
     @IdParam('id') id: string,
