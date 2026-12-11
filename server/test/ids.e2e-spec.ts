@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { createExercise } from './support/exercises';
+import { type Method, send as sendTo } from './support/workouts';
 
 let app: TestApp;
 beforeAll(async () => {
@@ -10,10 +11,7 @@ beforeAll(async () => {
 });
 afterAll(() => app.close());
 
-type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
-
-const send = (method: Method, token: string, path: string) =>
-  app.http[method](path).set('Authorization', `Bearer ${token}`).send({});
+const send = (method: Method, token: string, path: string) => sendTo(app, method, path, token, {});
 
 const ID = randomUUID();
 
