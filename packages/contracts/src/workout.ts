@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { muscleGroupSchema } from './exercise.ts';
 import { weightUnitSchema } from './program.ts';
+import { timeZoneSchema } from './time-zone.ts';
 
 /**
  * A whole number that fits Go's int (int64), as Go decoded one; anything
@@ -323,12 +324,12 @@ export type ExerciseProgress = z.infer<typeof exerciseProgressSchema>;
 /**
  * The body of POST /workouts/sessions, which may be left out: a freeform
  * Session, or one from routineId. timeZone is the IANA time zone a freeform
- * Session is named in.
+ * Session is named in; left out, it's named in UTC.
  */
 export const startSessionSchema = z
   .strictObject({
     routineId: z.string().nullish(),
-    timeZone: z.string().nullish(),
+    timeZone: timeZoneSchema.nullish(),
   })
   .default({});
 

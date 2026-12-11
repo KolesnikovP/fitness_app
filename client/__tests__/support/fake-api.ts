@@ -6,6 +6,7 @@ import {
   emailAndPasswordSchema,
   equipmentTypeSchema,
   muscleGroupSchema,
+  profileCountsQuerySchema,
   renameSessionSchema,
   saveAsRoutineSchema,
   saveRoutineSchema,
@@ -986,13 +987,8 @@ const handlers = [
       return error(409, 'session_in_progress', 'Finish or discard your current workout before starting another.');
     }
     const session = fakeApi.addSession(account.id);
-    let zone: string | undefined = 'UTC';
-    try {
-      zone = new Intl.DateTimeFormat('en-US', { timeZone: timeZone ?? undefined }).resolvedOptions().timeZone;
-    } catch {
-      // An unknown time zone: named in UTC, as the real API does.
-    }
-    session.givenName = givenNameOf(routine?.name ?? null, new Date(session.startedAt), timeZone ? zone : 'UTC');
+    // Without a time zone, named in UTC, as the real API does.
+    session.givenName = givenNameOf(routine?.name ?? null, new Date(session.startedAt), timeZone ?? 'UTC');
     if (routine) {
       session.routineId = routine.id;
       const supersets = new Map<number, string>();
@@ -1481,9 +1477,9 @@ const handlers = [
   http.get('*/users/me/counts', ({ request }) => {
     const account = caller(request);
     if (!account) return unauthorized();
-    if (!new URL(request.url).searchParams.get('timeZone')) {
-      return error(400, 'invalid_time_zone', 'Send timeZone as an IANA time zone, such as Europe/Berlin.');
-    }
+    // The app sends the device's time zone, whose weeks streakOf counts in.
+    const query = profileCountsQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+    if (!query.success) return error(400, 'validation_failed', validationMessage(query.error));
     const finished = finishedSessionsOf(account);
     return HttpResponse.json<ProfileCounts>({
       workouts: finished.length,

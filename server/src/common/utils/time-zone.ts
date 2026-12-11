@@ -1,53 +1,27 @@
-// Go's time.LoadLocation and wall clocks, through Intl: what workout names
-// Sessions and counts Streaks by, and the user module reads timeZone with.
+// Wall clocks, through Intl: what workout names Sessions and counts Streaks
+// by. A time zone is an IANA name, which the contracts check.
 
-/** A time zone to read wall clocks in: an IANA name, or undefined for the server's own (Go's time.Local). */
-export interface Location {
-  readonly timeZone: string | undefined;
-}
-
-export const UTC: Location = { timeZone: 'UTC' };
-
-/**
- * The time zone named, as Go's time.LoadLocation loaded the names a client
- * sends: "" and "UTC" are UTC, "Local" the server's own, and anything else
- * an IANA name; undefined for one it didn't know. Unlike Go, which read the
- * tz database's files, ICU knows the names: a name only in another case is
- * refused, but one of an alias's is not (see server/README.md).
- */
-export function loadLocation(name: string): Location | undefined {
-  if (name === '' || name === 'UTC') return UTC;
-  if (name === 'Local') return { timeZone: undefined };
-  // ICU also reads offsets, such as +05:00, which aren't tz database names.
-  if (/^[+-]/.test(name)) return undefined;
-  let resolved: string;
-  try {
-    resolved = new Intl.DateTimeFormat('en-US', { timeZone: name }).resolvedOptions().timeZone;
-  } catch {
-    return undefined;
-  }
-  // ICU matches names in any case; the tz database's files did not.
-  if (resolved !== name && resolved.toLowerCase() === name.toLowerCase()) return undefined;
-  return { timeZone: name };
-}
+/** The time zone wall clocks are read in when the User's isn't known: never the server's own. */
+export const UTC = 'UTC';
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** The wall clock at an instant in loc. */
+/** The wall clock at an instant in a time zone. */
 export interface WallClock {
   year: number;
   /** 1 to 12. */
   month: number;
   day: number;
-  /** 0 for Sunday to 6 for Saturday, as Go's time.Weekday. */
+  /** 0 for Sunday to 6 for Saturday. */
   weekday: number;
   /** 0 to 23. */
   hour: number;
 }
 
-export function wallClock(epochMs: number, loc: Location): WallClock {
+/** The wall clock at an instant in timeZone, an IANA name. */
+export function wallClock(epochMs: number, timeZone: string): WallClock {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: loc.timeZone,
+    timeZone,
     year: 'numeric',
     month: 'numeric',
     day: 'numeric',

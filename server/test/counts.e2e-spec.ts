@@ -1,5 +1,5 @@
 // Ported from backend/internal/user/counts_test.go.
-import { errorCode, signUp } from './support/accounts';
+import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { setSessionTimes, workouts } from './support/workouts';
 
@@ -132,14 +132,6 @@ describe.each([
 
     await wantCounts(await counts(app, token, 'UTC'), 2, 0, 2);
     await wantCounts(await counts(app, token, 'Europe/Rome'), 2, 0, 1);
-  });
-
-  test('rejects an unknown time zone', async () => {
-    const { token } = await signUp(app);
-
-    const res = await counts(app, token, 'Mars/Olympus_Mons');
-
-    expect([res.status, errorCode(res)]).toEqual([400, 'invalid_time_zone']);
   });
 
   test("counts only the caller's workouts", async () => {

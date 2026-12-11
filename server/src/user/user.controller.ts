@@ -10,12 +10,11 @@ import {
 
 import { AccountId } from '../common/decorators/account-id.decorator';
 import { Clock } from '../common/clock';
-import { ApiError } from '../common/exceptions/api-error';
 import { Immutable } from '../common/decorators/immutable.decorator';
 import { AcceptsUpload, type ImageType, type Upload, UploadedImage } from '../common/decorators/upload.decorator';
 import { storedFile } from '../common/utils/stored-file';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
-import { loadLocation } from '../common/utils/time-zone';
+import { UTC } from '../common/utils/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
 
@@ -57,16 +56,12 @@ export class UserController {
     return storedFile(await this.users.avatar(accountId));
   }
 
-  /** The caller's Profile counts, with weeks starting on Monday in ?timeZone, the IANA time zone the User is in. */
+  /** The caller's Profile counts, with weeks starting on Monday in ?timeZone, the IANA time zone the User is in, or UTC's without one. */
   @Get('counts')
   counts(
     @AccountId() accountId: string,
     @Query(new ZodValidationPipe(profileCountsQuerySchema)) { timeZone }: ProfileCountsQuery,
   ): Promise<ProfileCounts> {
-    const loc = timeZone === '' ? undefined : loadLocation(timeZone);
-    if (!loc) {
-      throw new ApiError(400, 'invalid_time_zone', 'Send timeZone as an IANA time zone, such as Europe/Berlin.');
-    }
-    return this.workouts.profileCounts(accountId, loc, this.clock.now());
+    return this.workouts.profileCounts(accountId, timeZone ?? UTC, this.clock.now());
   }
 }

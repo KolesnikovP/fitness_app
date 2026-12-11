@@ -30,10 +30,11 @@ import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import { charCount, compare, trimSpace } from '../common/utils/text';
+import { UTC } from '../common/utils/time-zone';
 import { canonicalUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
 import { PROFILES, type Profiles } from '../user/profiles';
-import { givenName, MAX_NAME_CHARS, sessionTimeZone } from './name';
+import { givenName, MAX_NAME_CHARS } from './name';
 import { personalRecords } from './personal-records';
 import * as q from './queries';
 import type { Sessions } from './sessions';
@@ -207,7 +208,7 @@ export class WorkoutService implements Sessions {
   /**
    * Starts a Session: freeform, or from body.routineId, pre-populated with the
    * Routine's slots and their Targets. It's named after its Routine, or else
-   * for when it started in body.timeZone.
+   * for when it started in body.timeZone, or in UTC without one.
    */
   async start(callerId: string, body: StartSession): Promise<Session> {
     let routine: Routine | undefined;
@@ -225,7 +226,7 @@ export class WorkoutService implements Sessions {
         const sessionId = await q.startSession(trx, {
           accountId: callerId,
           routineId: routine?.id ?? null,
-          givenName: givenName(routine?.name ?? '', startedAt.getTime(), sessionTimeZone(body.timeZone)),
+          givenName: givenName(routine?.name ?? '', startedAt.getTime(), body.timeZone ?? UTC),
         });
         // Slots sharing a Superset group start in one new Superset.
         const supersets = new Map<number, string>();
