@@ -8,7 +8,7 @@ export const emailSchema = z.email();
 
 /**
  * The body of POST /auth/signup and POST /auth/login. Both fields may be
- * left out or null, which the server reads as "", as Go did: the rules
+ * left out or null, which the server reads as "": the rules
  * about them (an email emailSchema takes, 8 to 72 bytes of password) are the server's.
  */
 export const emailAndPasswordSchema = z.strictObject({

@@ -417,7 +417,7 @@ async function readBody<S extends z.ZodType>(
 
 /** The email and password sent, a null one read as empty, as the real API reads it. */
 function credentials(body: EmailAndPassword) {
-  return { email: body.email ?? '', password: body.password ?? '' };
+  return { email: (body.email ?? '').trim(), password: body.password ?? '' };
 }
 
 function caller(request: Request) {
