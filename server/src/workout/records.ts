@@ -16,7 +16,7 @@
 // set so far, so the User hears of one as soon as they log it.
 import type { Best, Bests, BestSet, RecordTier, WeightUnit } from '@fitness/contracts';
 
-import { compare } from '../common/utils/text';
+import { compareText } from '../common/utils/text';
 import { estimated1RM, inUnit, kgOf } from './stats';
 
 /** A Set's Estimated 1RM beats every earlier one. */
@@ -110,7 +110,7 @@ export function recordsBySession(sets: RecordSet[]): {
       if (prior !== undefined && top.value > prior + BEATS_BY) hits.push({ set: top.set, kind: KIND_REPS });
     }
     const order = new Map(session.map((s, i) => [s.id, i]));
-    hits.sort((a, b) => order.get(a.set.id)! - order.get(b.set.id)! || compare(a.kind, b.kind));
+    hits.sort((a, b) => order.get(a.set.id)! - order.get(b.set.id)! || compareText(a.kind, b.kind));
     if (hits.length > 0) out.set(session[0].sessionId, hits);
 
     for (const hit of hits) tiers.set(hit.set.id, 'gold');

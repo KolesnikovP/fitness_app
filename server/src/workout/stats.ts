@@ -2,7 +2,7 @@
 // arithmetic stats and records share.
 import type { MuscleGroup, MuscleGroupCount, Stats, WeightUnit } from '@fitness/contracts';
 
-import { compare } from '../common/utils/text';
+import { compareText } from '../common/utils/text';
 
 /** The one fixed factor weights convert by (ADR 0007). */
 export const KG_PER_LB = 0.45359237;
@@ -70,5 +70,5 @@ export function setsPerMuscleGroup(sets: WorkingSet[], muscleGroups: Map<string,
   }
   return [...counts]
     .map(([muscleGroup, n]) => ({ muscleGroup, sets: n }))
-    .sort((a, b) => b.sets - a.sets || compare(a.muscleGroup, b.muscleGroup));
+    .sort((a, b) => b.sets - a.sets || compareText(a.muscleGroup, b.muscleGroup));
 }

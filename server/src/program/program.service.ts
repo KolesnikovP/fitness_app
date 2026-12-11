@@ -6,7 +6,7 @@ import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../database/database.module';
 import type { DB } from '../database/schema';
 import { ApiError } from '../common/exceptions/api-error';
-import { charCount, trimSpace } from '../common/utils/text';
+import { charCount } from '../common/utils/text';
 import { canonicalUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, type Routines, type SlotInput } from './routines';
 
@@ -272,7 +272,7 @@ export class ProgramService implements Routines {
    * the first rule it breaks, in Go's order.
    */
   private async validate(callerId: string, input: RoutineInput): Promise<RoutineInput> {
-    const name = trimSpace(input.name);
+    const name = input.name.trim();
     if (name === '' || charCount(name) > MAX_NAME_CHARS) {
       throw invalid('invalid_name', `Name must be 1 to ${MAX_NAME_CHARS} characters.`);
     }
@@ -299,7 +299,7 @@ export class ProgramService implements Routines {
       if (slot.restSeconds !== null && (slot.restSeconds < 1 || slot.restSeconds > MAX_REST_SECONDS)) {
         throw invalid('invalid_rest', `Rest must be from 1 to ${MAX_REST_SECONDS} seconds, or left blank.`);
       }
-      const note = trimSpace(slot.note);
+      const note = slot.note.trim();
       if (charCount(note) > MAX_NOTE_CHARS) {
         throw invalid('invalid_note', `Notes can be at most ${MAX_NOTE_CHARS} characters.`);
       }

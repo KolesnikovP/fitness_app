@@ -29,7 +29,7 @@ import { unauthorized } from '../auth/auth.guard';
 import { EXERCISES, type Exercises } from '../exercise/exercises';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
-import { charCount, compare, trimSpace } from '../common/utils/text';
+import { charCount, compareText } from '../common/utils/text';
 import { UTC } from '../common/utils/time-zone';
 import { canonicalUuid } from '../common/utils/uuid';
 import { MAX_TARGET_SETS, type RoutineInput, ROUTINES, type Routines, type SlotInput } from '../program/routines';
@@ -76,7 +76,7 @@ type Change = (trx: q.Queries, sessionId: string) => Promise<void>;
  * Trims a Set or exercise note; throws invalid_note if it's too long.
  */
 function validNote(note: string): string {
-  const trimmed = trimSpace(note);
+  const trimmed = note.trim();
   if (charCount(trimmed) > MAX_NOTE_CHARS) {
     throw invalid('invalid_note', `Notes can be at most ${MAX_NOTE_CHARS} characters.`);
   }
@@ -344,7 +344,7 @@ export class WorkoutService implements Sessions {
     if (body.name === null || body.name === undefined) {
       throw invalid('missing_name', 'Send the name as "name"; an empty one clears it.');
     }
-    const name = trimSpace(body.name);
+    const name = body.name.trim();
     if (charCount(name) > MAX_NAME_CHARS) {
       throw invalid('name_too_long', `Names can be at most ${MAX_NAME_CHARS} characters.`);
     }
@@ -572,7 +572,7 @@ export class WorkoutService implements Sessions {
       if (name === undefined || top === undefined) continue;
       exercises.push({ exerciseId: id, name, best: top });
     }
-    exercises.sort((a, b) => compare(a.name, b.name) || compare(a.exerciseId, b.exerciseId));
+    exercises.sort((a, b) => compareText(a.name, b.name) || compareText(a.exerciseId, b.exerciseId));
     return { exercises };
   }
 

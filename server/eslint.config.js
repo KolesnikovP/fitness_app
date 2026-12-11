@@ -4,8 +4,6 @@ const tseslint = require('typescript-eslint');
 const ownTables = require('./eslint-rules/own-tables');
 
 const readsTheClock = 'Read the current time from the injected Clock, so tests can pin it.';
-const trimsAsGo =
-  "Trim with trimSpace (src/common/utils/text.ts), as Go's strings.TrimSpace did: .trim() disagrees on U+0085 and U+FEFF.";
 
 module.exports = tseslint.config(
   { ignores: ['dist/', 'tmp/'] },
@@ -24,17 +22,6 @@ module.exports = tseslint.config(
         },
         // Date() without new returns the current time as a string.
         { selector: "CallExpression[callee.name='Date']", message: readsTheClock },
-      ],
-    },
-  },
-  {
-    files: ['src/**/*.ts'],
-    rules: {
-      'no-restricted-properties': [
-        'error',
-        { property: 'trim', message: trimsAsGo },
-        { property: 'trimStart', message: trimsAsGo },
-        { property: 'trimEnd', message: trimsAsGo },
       ],
     },
   },

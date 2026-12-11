@@ -82,6 +82,18 @@ describe('auth flow', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('An account with this email already exists.');
   });
 
+  it('refuses an email with no top-level domain on sign-up and stays on the form', async () => {
+    await launchApp();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Create an account' }));
+    await fillCredentials('new@example', PASSWORD);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign up' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.');
+    expect(screen.getByRole('header', { name: 'Create account' })).toBeVisible();
+    expect(fakeApi.findAccount('new@example')).toBeUndefined();
+  });
+
   it('shows the message of a body the API refuses as validation_failed', async () => {
     server.use(
       http.post(

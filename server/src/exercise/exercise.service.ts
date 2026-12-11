@@ -13,7 +13,7 @@ import { unauthorized } from '../auth/auth.guard';
 import { type Database, InjectDatabase } from '../database/database.module';
 import { ApiError } from '../common/exceptions/api-error';
 import type { MediaType, Upload } from '../common/decorators/upload.decorator';
-import { charCount, trimSpace } from '../common/utils/text';
+import { charCount } from '../common/utils/text';
 import type { Exercises } from './exercises';
 
 const MUSCLE_GROUPS: readonly string[] = muscleGroupSchema.options;
@@ -57,7 +57,7 @@ function validSecondaryMuscles(list: string[], primary: string): boolean {
 /** Each step trimmed, or undefined if there are too many, or any is blank or too long. */
 function cleanInstructions(steps: string[]): string[] | undefined {
   if (steps.length > MAX_STEPS) return undefined;
-  const out = steps.map(trimSpace);
+  const out = steps.map((step) => step.trim());
   return out.every((step) => step !== '' && charCount(step) <= MAX_STEP_CHARS) ? out : undefined;
 }
 
@@ -110,7 +110,7 @@ export class ExerciseService implements Exercises {
 
   /** Canonical exercises plus the caller's own Custom ones, filtered and sorted by name. */
   async list(callerId: string, filters: ListFilters): Promise<Exercise[]> {
-    const q = trimSpace(filters.q);
+    const q = filters.q.trim();
     if (filters.muscleGroup !== '' && !isMuscleGroup(filters.muscleGroup)) throw invalidMuscleGroup();
     if (filters.equipmentType !== '' && !isEquipmentType(filters.equipmentType)) throw invalidEquipmentType();
 
@@ -135,7 +135,7 @@ export class ExerciseService implements Exercises {
 
   /** Creates a Custom exercise owned by the caller. A null or missing field, or list item, reads as empty, as in Go. */
   async create(callerId: string, body: CreateExercise): Promise<Exercise> {
-    const name = trimSpace(body.name ?? '');
+    const name = (body.name ?? '').trim();
     if (name === '' || charCount(name) > MAX_NAME_CHARS) {
       throw new ApiError(400, 'invalid_name', `Name must be 1 to ${MAX_NAME_CHARS} characters.`);
     }

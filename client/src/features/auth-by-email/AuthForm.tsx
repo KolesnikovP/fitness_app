@@ -1,3 +1,4 @@
+import { emailSchema } from '@fitness/contracts';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
@@ -9,10 +10,12 @@ type AuthFormProps = {
   onSubmit: (email: string, password: string) => Promise<void>;
   /** "new-password" lets password managers suggest a strong password on sign-up. */
   passwordAutoComplete: 'password' | 'new-password';
+  /** Refuses an email the API's sign-up would refuse, before sending it. */
+  checksEmail?: boolean;
 };
 
 /** Email + password form shared by sign-up and log-in. */
-export function AuthForm({ submitLabel, onSubmit, passwordAutoComplete }: AuthFormProps) {
+export function AuthForm({ submitLabel, onSubmit, passwordAutoComplete, checksEmail = false }: AuthFormProps) {
   const styles = useStyles();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,10 +23,15 @@ export function AuthForm({ submitLabel, onSubmit, passwordAutoComplete }: AuthFo
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit() {
+    const trimmed = email.trim();
+    if (checksEmail && !emailSchema.safeParse(trimmed).success) {
+      setError('Enter a valid email address.');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
-      await onSubmit(email.trim(), password);
+      await onSubmit(trimmed, password);
     } catch (e) {
       setError(errorMessage(e));
       setSubmitting(false);

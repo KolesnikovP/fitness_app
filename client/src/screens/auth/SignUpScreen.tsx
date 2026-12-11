@@ -9,7 +9,7 @@ export function SignUpScreen() {
 
   return (
     <Screen title="Create account">
-      <AuthForm submitLabel="Sign up" onSubmit={signUp} passwordAutoComplete="new-password" />
+      <AuthForm submitLabel="Sign up" onSubmit={signUp} passwordAutoComplete="new-password" checksEmail />
       <Button label="I already have an account" variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
