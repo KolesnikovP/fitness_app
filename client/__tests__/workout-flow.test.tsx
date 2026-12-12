@@ -412,13 +412,15 @@ describe('freeform workout', () => {
     await fireEvent.changeText(bench.getByLabelText('Set 1 weight (kg)'), '80');
     await fireEvent.changeText(bench.getByLabelText('Set 1 reps'), '8');
     await fireEvent.press(bench.getByRole('button', { name: 'Log set 1' }));
-    await waitFor(() => expect(loggedSets(bench)).toEqual(['80 kg × 8']));
+    // Logging it shows the next member of the superset.
+    await waitFor(() => expect(shownTile()).toBe('Lat Pulldown'));
 
-    const pulldown = await exerciseCard('Lat Pulldown');
+    const pulldown = within(screen.getByLabelText('Lat Pulldown card'));
     await fireEvent.changeText(pulldown.getByLabelText('Set 1 weight (kg)'), '60');
     await fireEvent.changeText(pulldown.getByLabelText('Set 1 reps'), '10');
     await fireEvent.press(pulldown.getByRole('button', { name: 'Log set 1' }));
-    await waitFor(() => expect(loggedSets(pulldown)).toEqual(['60 kg × 10']));
+    await waitFor(() => expect(shownTile()).toBe('Bench Press'));
+    expect(loggedSets(await exerciseCard('Lat Pulldown'))).toEqual(['60 kg × 10']);
 
     const [saved] = fakeApi.sessions(account.id);
     const [benchPress, plank, latPulldown] = saved.exercises;
@@ -433,6 +435,50 @@ describe('freeform workout', () => {
     await waitFor(() => expect(screen.queryByLabelText(/^Tiles of superset/)).toBeNull());
     expect(fakeApi.sessions(account.id)[0].exercises.every((e) => e.supersetId === null)).toBe(true);
     expect(chipNames('Lat Pulldown')).toEqual(['Note', 'Superset', 'More']);
+  });
+
+  it('shows the next member of a superset once a Set of one is logged, wrapping from the last to the first', async () => {
+    const account = fakeApi.addAccount('lifter@example.com', 'correct-horse-battery', 'kg');
+    const session = fakeApi.addSession(account.id);
+    const members = ['Bench Press', 'Lat Pulldown', 'Back Squat'].map((name) =>
+      fakeApi.addSessionExercise(session, name),
+    );
+    members.forEach((e) => (e.supersetId = 'superset-1'));
+    await resumeWorkout(account.id);
+    expect(shownTile()).toBe('Bench Press');
+
+    for (const [name, next] of [
+      ['Bench Press', 'Lat Pulldown'],
+      ['Lat Pulldown', 'Back Squat'],
+      // The last member's Set brings the first back, for the next Round.
+      ['Back Squat', 'Bench Press'],
+    ]) {
+      const card = within(screen.getByLabelText(`${name} card`));
+      await fireEvent.changeText(card.getByLabelText('Set 1 weight (kg)'), '50');
+      await fireEvent.changeText(card.getByLabelText('Set 1 reps'), '8');
+      await fireEvent.press(card.getByRole('button', { name: 'Log set 1' }));
+      await waitFor(() => expect(shownTile()).toBe(next));
+      expect(screen.getByLabelText(`${next} card`)).toBeVisible();
+      expect(screen.queryByLabelText(`${name} card`)).toBeNull();
+    }
+    // Logging leaves the Rest timer to the User.
+    expect(sessionHeader().getByRole('button', { name: 'Rest timer' })).toHaveTextContent(/^⏱$/);
+  });
+
+  it('keeps an exercise outside a superset shown after logging its last planned Set', async () => {
+    const account = fakeApi.addAccount('lifter@example.com', 'correct-horse-battery', 'kg');
+    const session = fakeApi.addSession(account.id);
+    const plank = fakeApi.addSessionExercise(session, 'Plank');
+    plank.target = { sets: 1, reps: 30, weight: 20, weightUnit: 'kg', restSeconds: null, note: '' };
+    fakeApi.addSessionExercise(session, 'Bench Press');
+    await resumeWorkout(account.id);
+
+    const card = within(screen.getByLabelText('Plank card'));
+    await fireEvent.press(card.getByRole('button', { name: 'Log set 1' }));
+    await waitFor(() => expect(loggedSets(card)).toHaveLength(1));
+
+    expect(shownTile()).toBe('Plank');
+    expect(screen.getByLabelText('Plank card')).toBeVisible();
   });
 
   it("swaps an exercise in a superset from its card's menu", async () => {
