@@ -1,6 +1,5 @@
 /**
- * A tiny 1×1 two-frame animated GIF, standing in for the Go tests'
- * gif.EncodeAll of two 2×2 frames: what matters is that it is a real GIF.
+ * A tiny 1×1 two-frame animated GIF: what matters is that it is a real GIF.
  */
 export function gif(): Buffer {
   // A Graphic Control Extension with a 10/100 s delay, then a frame of one black pixel.

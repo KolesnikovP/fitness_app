@@ -12,10 +12,6 @@ Judgement calls for review. `npm run lint`, `typecheck` and `format:check` alrea
 
 - **Day and week boundaries are tested at pinned instants, in zones on both sides of UTC.** A backend test of anything that depends on the date, such as the Streak, runs at a pinned instant (`startApp({ now })`) and builds every date from that instant. It checks one instant near the boundary, where the User's zone and UTC are on different days, and one well away from it. Where the User's time zone matters, it covers a zone behind UTC and one ahead, such as `America/Chicago` and `Europe/Rome`. Flag a test that reads the real clock for such dates, or covers only one side of UTC.
 
-## Backend
-
-- **What Go answered is found by running it.** A server test or comment that says Go answered some way ("as Go served it") rests on a request sent to `npm run go-api` in `server/`, not on reading Go's code: json.Decoder, ServeMux and the database driver did things their code doesn't show. Flag such a claim when the diff or its PR doesn't say Go was run, and a finding of your own about Go's behaviour says whether you ran it or read it.
-
 ## UI
 
 - **A screen with a top bar puts its title there.** A screen pushed onto a stack, under the top bar and back button, passes `headerTitle` to `Screen`, which shows it in the top bar. A `title` drawn in the content on such a screen sits under an empty top bar and leaves a gap. `title` is only for screens with no top bar: a tab's first screen, or one shown on its own such as Log in or onboarding. Tests find a `headerTitle` with `findHeaderTitle` from `__tests__/support/native-header.ts`, since Jest doesn't draw the native top bar.
@@ -27,5 +23,7 @@ Judgement calls for review. `npm run lint`, `typecheck` and `format:check` alrea
 - **What's sent during an Undo window starts from what the server has.** A Set deletion or exercise removal waiting out its Undo window is already gone on screen but not on the server, and the screen can show more than that gone (an exercise removed from a Superset of two leaves the other ungrouped on screen only). Any new request about the workout in progress sends the pending one first with `flush()`, as deleting a Set and removing an exercise do for each other in `CurrentSessionScreen.tsx`. Flag a new action on the workout in progress that sends a request without it.
 
 ## Wording
+
+- **A comment states what the code beside it does, and nothing it doesn't.** For each comment the diff adds or rewords, check every claim (an order, a reason, what a caller or a doc says) against the code or doc it names. Flag a claim the code doesn't bear out. A cited ADR or ticket must say what the comment says it does.
 
 - **Glossary terms, unless the ticket decided otherwise.** Code names, test names and on-screen copy use the terms in `CONTEXT.md` and avoid its _Avoid_ list. A ticket's **Decided** section can set an on-screen label that differs, such as "Best 1RM" for Estimated 1RM or a "How to" tab. Read the originating ticket before flagging a label, and flag the label only when no decision covers it.

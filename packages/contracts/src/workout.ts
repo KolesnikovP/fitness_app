@@ -4,11 +4,8 @@ import { muscleGroupSchema } from './exercise.ts';
 import { weightUnitSchema } from './program.ts';
 import { timeZoneSchema } from './time-zone.ts';
 
-/**
- * A whole number that fits Go's int (int64), as Go decoded one; anything
- * else was invalid_json.
- */
-const goInt = z.number().refine((n) => Number.isInteger(n) && n >= -(2 ** 63) && n < 2 ** 63);
+/** A whole number that fits an int64. */
+const int64 = z.number().refine((n) => Number.isInteger(n) && n >= -(2 ** 63) && n < 2 ** 63);
 
 /** A Set's type. */
 export const setTypeSchema = z.enum(['normal', 'warmup', 'failure', 'drop']);
@@ -362,7 +359,7 @@ export type ChangeExercise = z.infer<typeof changeExerciseSchema>;
 export const saveSetSchema = z.strictObject({
   weight: z.number().nullish(),
   weightUnit: z.string().nullish(),
-  reps: goInt.nullish(),
+  reps: int64.nullish(),
   rpe: z.number().nullish(),
   note: z.string().nullish(),
   type: z.string().nullish(),

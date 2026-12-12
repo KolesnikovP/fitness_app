@@ -1,4 +1,3 @@
-// Ported from backend/internal/exercise/media_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { canonicalExercise, createExercise } from './support/exercises';
@@ -86,8 +85,7 @@ describe('ExerciseMedia', () => {
   });
 });
 
-// Not in media_test.go: what Go's handlers sent, read from media.go.
-describe('ExerciseMedia, as Go sent it', () => {
+describe('ExerciseMedia serving and uploads', () => {
   test('served media may be cached forever', async () => {
     const { token } = await signUp(app);
     const { id } = await createExercise(app, token, 'Cached Move', 'abs', 'other');

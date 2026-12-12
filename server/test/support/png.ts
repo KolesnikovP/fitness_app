@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib';
 
 /**
  * A tiny 2×2 RGBA PNG with one pixel of fill, so two fills make two
- * different files. The port of the Go tests' testutil.PNG.
+ * different files.
  */
 export function png(fill: [r: number, g: number, b: number, a: number]): Buffer {
   const width = 2;

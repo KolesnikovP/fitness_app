@@ -1,4 +1,3 @@
-// Ported from backend/internal/exercise/exercise_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { execSql } from './support/database';
@@ -29,7 +28,7 @@ describe('ListExercises', () => {
     const bench = find(list, 'Bench Press');
     expect(bench).toMatchObject({ muscleGroup: 'chest', equipmentType: 'barbell', isCustom: false });
     for (let i = 1; i < list.length; i++) {
-      // Go compared bytes: "<" on strings compares UTF-16 code units, the same for these names.
+      // The list is sorted by lower(name), bytewise; "<" on strings compares UTF-16 code units, the same for these names.
       expect(list[i - 1].name <= list[i].name).toBe(true);
     }
   });
@@ -220,8 +219,7 @@ describe('CreateCustomExercise', () => {
   });
 });
 
-// Not in exercise_test.go: what Go answered, found by running it.
-describe('CreateCustomExercise, as Go answered', () => {
+describe('CreateCustomExercise reading its body', () => {
   test('reads a null list as empty', async () => {
     const { token } = await signUp(app);
 

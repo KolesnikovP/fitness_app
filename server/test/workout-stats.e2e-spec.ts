@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/stats_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { type Json, objects, sessionExercises, setSessionTimes, statsOf, workouts } from './support/workouts';
@@ -28,7 +27,7 @@ function wantStats(
   expect(Math.abs(stats.volume - volume)).toBeLessThanOrEqual(1e-9);
 }
 
-/** t as RFC 3339, as Go's time.Format(time.RFC3339) wrote a UTC time. */
+/** t as RFC 3339 in UTC, to the second. */
 const rfc3339 = (t: Date) => t.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 const totalsPath = (from: Date, to: Date) =>

@@ -64,7 +64,7 @@ function cleanInstructions(steps: string[]): string[] | undefined {
 /** Postgres's foreign_key_violation. */
 const isForeignKeyViolation = (err: unknown) => (err as { code?: unknown } | null)?.code === '23503';
 
-/** The filters of GET /exercises, each as Go read it: the first value, or "" when absent. */
+/** The filters of GET /exercises, each "" when absent. */
 export interface ListFilters {
   q: string;
   muscleGroup: string;
@@ -78,8 +78,7 @@ function escapeLike(term: string): string {
 
 /**
  * Owns exercises and exercise_media: the Canonical library every User sees,
- * plus each User's own Custom exercises and their media. Ported from
- * backend/internal/exercise.
+ * plus each User's own Custom exercises and their media.
  */
 @Injectable()
 export class ExerciseService implements Exercises {
@@ -133,7 +132,7 @@ export class ExerciseService implements Exercises {
     return toExercise(row);
   }
 
-  /** Creates a Custom exercise owned by the caller. A null or missing field, or list item, reads as empty, as in Go. */
+  /** Creates a Custom exercise owned by the caller. A null or missing field, or list item, reads as empty. */
   async create(callerId: string, body: CreateExercise): Promise<Exercise> {
     const name = (body.name ?? '').trim();
     if (name === '' || charCount(name) > MAX_NAME_CHARS) {
@@ -197,7 +196,7 @@ export class ExerciseService implements Exercises {
         oc.columns(['exercise_id', 'kind']).doUpdateSet({
           content_type: (eb) => eb.ref('excluded.content_type'),
           data: (eb) => eb.ref('excluded.data'),
-          // The database's now(), as in Go. It also makes the media's new URL.
+          // The database's now(). It also makes the media's new URL.
           updated_at: sql`now()`,
         }),
       )

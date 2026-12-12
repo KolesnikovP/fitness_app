@@ -9,8 +9,7 @@ import { estimated1RM, inUnit, kgOf } from './stats';
  * The records each of the caller's finished Sessions set in exerciseIds,
  * keyed by Session, with Estimated 1RMs in unit, and the Record tier of each
  * of their Sets that has one, keyed by Set. inProgress, the Sets of the
- * Session in progress if any, come after them all. Ported from Go's
- * handlers.personalRecords.
+ * Session in progress if any, come after them all.
  */
 export async function personalRecords(
   db: Queries,
@@ -34,7 +33,7 @@ export async function personalRecords(
         kind,
         setId: s.id,
         exerciseId: s.exerciseId,
-        // As in Go, an Exercise the caller can no longer see is named "".
+        // An Exercise the caller can no longer see is named "".
         name: names.get(s.exerciseId) ?? '',
         weight: s.weight,
         weightUnit: s.weightUnit,

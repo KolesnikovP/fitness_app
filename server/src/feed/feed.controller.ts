@@ -10,8 +10,8 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { FeedService } from './feed.service';
 
 /**
- * Ported from backend/internal/feed/feed.go and photo.go. A path's id that
- * isn't the caller's finished Session is post_not_found.
+ * Posts and their Progress photos. A path's id that isn't the caller's
+ * finished Session is post_not_found.
  */
 @Controller('posts')
 export class FeedController {

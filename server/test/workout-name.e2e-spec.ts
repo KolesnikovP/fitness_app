@@ -1,5 +1,4 @@
-// Ported from backend/internal/workout/name_test.go, and name_internal_test.go
-// as a unit test of givenName.
+// Session names through the API, and givenName on its own.
 import { givenName } from '../src/workout/name';
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';

@@ -1,5 +1,4 @@
-// The port of the helpers backend/internal/workout's tests share
-// (workout_test.go), each taking the app.
+// Helpers the workout tests share, each taking the app.
 import type { TestApp } from './app';
 import { execSql } from './database';
 import { canonicalExercise, createExercise } from './exercises';
@@ -223,7 +222,7 @@ export function statsOf(session: Json): Json {
 /** A Set to log: weight, unit and reps. */
 export type WorkingSet = [weight: number, unit: string, reps: number];
 
-/** Each record as "<exercise> <kind> <weight><unit>×<reps>", with <nil> for a missing field, as Go's %v printed one. */
+/** Each record as "<exercise> <kind> <weight><unit>×<reps>", with <nil> for a missing field. */
 export function describeRecords(records: Json[]): string[] {
   const v = (value: unknown) => (value === undefined || value === null ? '<nil>' : String(value));
   return records.map((r) => `${v(r.name)} ${v(r.kind)} ${v(r.weight)}${v(r.weightUnit)}×${v(r.reps)}`);

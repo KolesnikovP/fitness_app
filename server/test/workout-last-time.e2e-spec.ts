@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/last_time_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { type Json, objects, sessionExercises, setSessionTimes, workouts } from './support/workouts';

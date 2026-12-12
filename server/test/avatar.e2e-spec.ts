@@ -1,4 +1,3 @@
-// Ported from backend/internal/user/avatar_test.go.
 import { signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { fetchFile } from './support/files';

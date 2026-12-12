@@ -37,7 +37,7 @@ function checkSubstitutes(slot: SlotInput): void {
 }
 
 /**
- * A Routine as the client sends it, read as Go decoded it: a null or missing
+ * A Routine as the client sends it, read leniently: a null or missing
  * string is empty, a null or missing number out of range (so validation
  * refuses it), a null slot an empty one. An exercise id that isn't a UUID is
  * exercise_not_found, found slot by slot before anything is validated.
@@ -73,8 +73,7 @@ type Queries = Kysely<DB> | Transaction<DB>;
  * Exercise slots with Targets. Routines live in a week of a Program
  * (programs → program_weeks → routines → exercise_slots), though v1 gives
  * each User one default Program with a single week and shows neither.
- * Exercise names come from the exercise module through Exercises. Ported
- * from backend/internal/program.
+ * Exercise names come from the exercise module through Exercises.
  */
 @Injectable()
 export class ProgramService implements Routines {
@@ -144,7 +143,7 @@ export class ProgramService implements Routines {
     );
     const namesByRoutine = new Map<string, string[]>();
     for (const slot of slots) {
-      // As in Go, an Exercise the caller can no longer see is named "".
+      // An Exercise the caller can no longer see is named "".
       const name = names.get(slot.exercise_id) ?? '';
       const list = namesByRoutine.get(slot.routine_id) ?? [];
       if (!list.includes(name)) list.push(name);
@@ -169,7 +168,7 @@ export class ProgramService implements Routines {
         .forUpdate('r')
         .executeTakeFirst();
       if (!locked) throw routineNotFound();
-      // The database's now(), as in Go.
+      // The database's now(), not the Clock's.
       await trx
         .updateTable('routines')
         .set({ name: valid.name, updated_at: sql`now()` })
@@ -194,7 +193,7 @@ export class ProgramService implements Routines {
     return result.numDeletedRows > 0n;
   }
 
-  /** The caller's Routine id, or routine_not_found, as for one just saved and deleted since, as in Go. */
+  /** The caller's Routine id, or routine_not_found, as for one just saved and deleted since. */
   async requireRoutine(callerId: string, id: string): Promise<Routine> {
     const routine = await this.getRoutine(callerId, id);
     if (!routine) throw routineNotFound();
@@ -269,7 +268,7 @@ export class ProgramService implements Routines {
   /**
    * input checked and tidied: the name and notes trimmed, and Superset groups
    * numbered from 1 in the order they first appear. Throws the ApiError for
-   * the first rule it breaks, in Go's order.
+   * the first rule it breaks.
    */
   private async validate(callerId: string, input: RoutineInput): Promise<RoutineInput> {
     const name = input.name.trim();
@@ -340,7 +339,7 @@ async function addSlots(trx: Transaction<DB>, routineId: string, slots: SlotInpu
         exercise_id: slot.exerciseId,
         target_sets: slot.targetSets,
         target_reps: slot.targetReps,
-        // As float8, as Go sent it: numeric(7, 2) rounds a float8 and its shortest text differently.
+        // As float8: numeric(7, 2) rounds a float8 and its shortest text differently.
         target_weight: sql<string>`${slot.targetWeight}::float8`,
         target_weight_unit: slot.weightUnit,
         rest_seconds: slot.restSeconds,

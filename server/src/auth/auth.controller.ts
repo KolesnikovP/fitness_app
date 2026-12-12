@@ -5,7 +5,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
 
-/** Ported from backend/internal/auth/handler.go. */
+/** Sign-up and login: the routes that need no token. */
 @Controller('auth')
 @Public()
 export class AuthController {

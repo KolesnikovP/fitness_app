@@ -1,8 +1,9 @@
 # Server
 
-The NestJS API backed by Postgres, which the client talks to. It replaced a Go
-API (docs/adr/0009-backend-is-nestjs.md) and keeps its HTTP behaviour: see
-[Behaviour kept from Go](#behaviour-kept-from-go).
+The NestJS API backed by Postgres, which the client talks to
+(docs/adr/0009-backend-is-nestjs.md). The client is its only consumer, so the
+API changes freely (docs/adr/0010-the-api-is-ours-not-gos.md); AGENTS.md says
+what a change brings with it.
 
 ## Run it
 
@@ -63,23 +64,7 @@ The server checks these against `src/config/env.ts` when it starts, and refuses 
 - Every error reaches the client as `{"error": {"code", "message"}}` (`src/common/filters/api-error.filter.ts`). Throw `ApiError(status, code, message)`, a Nest `HttpException` carrying its own `code`, for an error the client tells apart by its code, such as `session_in_progress`. A Nest built-in exception under 500 is sent with a code named after its status and its own message: `new NotFoundException('Routine not found.')` is `404 not_found`, `ConflictException` is `409 conflict`. A request no route takes, an unknown path or a known one asked with another method, is `404 not_found`. Anything else, a 5xx `HttpException` included, is logged and answered `500 internal` with a generic message.
 - Status codes are Nest's defaults: a POST answers 201, everything else 200. A delete with nothing to send back answers `@HttpCode(HttpStatus.NO_CONTENT)`; a POST that creates nothing, such as logging in or finishing a Session, answers `@HttpCode(HttpStatus.OK)`. Say why beside each `@HttpCode`. `test/status-codes.e2e-spec.ts` pins the status of every POST and DELETE route.
 - Read a time column as the `Date` the driver gives, and send it as `toISOString()`: ISO 8601 in UTC, to the millisecond. Postgres keeps microseconds; the `Date` cuts them. The contracts check every time with `z.iso.datetime()`.
-- Read the time from the injected `Clock` (`src/common/clock.ts`), never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions keep Go's behaviour: login tokens use the real time (a test that pins the Clock still gets valid tokens), `updated_at` columns use the database's `now()`, and so do a Session's start and finish, and the name it is given from its start.
-
-## Behaviour kept from Go
-
-The API was ported from Go and answers as Go did, down to status codes, error bodies, `null`s and missing keys: the client was built against it. Errors Go didn't send as JSON are the exception: an unknown route, or a known path asked with another method, is a JSON `404 not_found` (see [Writing a handler](#writing-a-handler)). Beyond the known differences listed below, a parity check replaying every route against both found none (#123). Its code is gone from the tree, but running it still settles what Go did. `npm run go-api` builds it from the last commit that has it (a58adc6) and serves it on :8070 against a fresh `fitness_go` database; send it the same request with `curl`. When you report a difference from Go, say whether you ran Go or inferred it from the code.
-
-### Known differences from Go
-
-The server still differs from Go in these ways. A port doesn't fix them, and a review doesn't report them again. Tracked by #128:
-
-- JSON responses carry `; charset=utf-8`, no trailing newline and no `\u003c`-style escaping; stored files carry `Content-Length`.
-- A whole number written with a fraction or an exponent (`3.0`, `1e2`) reads as an integer; Go refused it as `invalid_json`. JSON.parse leaves no way to tell.
-- A trailing slash still matches the route (`GET /exercises/` lists); Go answered a plain-text 404.
-
-Accepted, as Go's answer was a database error:
-
-- A query value whose %-escapes decode to invalid UTF-8 reads with U+FFFD in their place: `?q=%FF` finds nothing, where Postgres refused Go's raw bytes with a 500.
+- Read the time from the injected `Clock` (`src/common/clock.ts`), never `new Date()` or `Date.now()`. ESLint enforces it. Three exceptions: login tokens use the real time, so a test that pins the Clock still gets valid tokens; `updated_at` columns use the database's `now()`, which on a profile is bookkeeping and on an avatar or an Exercise's media makes the file's new URL; and a Session's start and finish use it too, the time of the transaction that writes them, and the Session's name comes from that start.
 
 ## Changing the schema
 

@@ -24,7 +24,7 @@ export class Tokens {
   }
 
   issue(accountId: string): Promise<string> {
-    // Go's claims are sub, iat and exp, in whole seconds.
+    // The claims are sub, iat and exp, in whole seconds.
     return this.jwt.signAsync(
       { sub: accountId },
       { secret: this.secret, algorithm: 'HS256', expiresIn: this.config.get('TOKEN_TTL_SECONDS', { infer: true }) },
@@ -42,7 +42,7 @@ export class Tokens {
     } catch {
       return undefined;
     }
-    // Go required an expiry; jsonwebtoken only checks one that is there.
+    // A token must expire; jsonwebtoken only checks an expiry that is there.
     if (typeof claims.exp !== 'number') return undefined;
     if (typeof claims.sub !== 'string' || !UUID.test(claims.sub)) return undefined;
     return claims.sub.toLowerCase();

@@ -1,6 +1,5 @@
-// Ported from backend/internal/workout/queries.sql, a function a query. Each
-// takes the Database or a transaction; weights and RPEs are read as float8,
-// as Go read them, and times as Dates.
+// The workout module's queries, a function a query. Each takes the Database
+// or a transaction; weights and RPEs are read as float8, and times as Dates.
 import type { SetType, WeightUnit } from '@fitness/contracts';
 import { type Kysely, sql, type Transaction } from 'kysely';
 
@@ -155,7 +154,7 @@ export async function addPlannedSessionExercise(
       superset_id: params.supersetId,
       target_sets: params.targetSets,
       target_reps: params.targetReps,
-      // As float8, as Go sent it: numeric(7, 2) rounds a float8 and its shortest text differently.
+      // As float8: numeric(7, 2) rounds a float8 and its shortest text differently.
       target_weight: sql<string>`${params.targetWeight}::float8`,
       target_weight_unit: params.targetWeightUnit,
       target_rest_seconds: params.targetRestSeconds,

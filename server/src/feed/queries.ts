@@ -1,5 +1,5 @@
-// Ported from backend/internal/feed/queries.sql, a function a query. Each
-// takes the Database or a transaction.
+// The feed module's queries, a function a query. Each takes the Database or
+// a transaction.
 import { type Kysely, sql, type Transaction } from 'kysely';
 
 import type { DB } from '../database/schema';

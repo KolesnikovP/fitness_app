@@ -1,5 +1,4 @@
-// Ported from backend/internal/workout/stats.go and records.go: the
-// arithmetic stats and records share.
+// The arithmetic stats and records share.
 import type { MuscleGroup, MuscleGroupCount, Stats, WeightUnit } from '@fitness/contracts';
 
 import { compareText } from '../common/utils/text';
@@ -24,7 +23,7 @@ export function estimated1RM(weight: number, reps: number): number {
   return reps === 1 ? weight : weight * (1 + reps / 30);
 }
 
-/** kg in unit, to one decimal. Weights are never negative, where Go's math.Round and Math.round differ. */
+/** kg in unit, to one decimal. Math.round rounds halves toward +∞, not away from zero; weights are never negative, so the two agree. */
 export function inUnit(kg: number, unit: WeightUnit): number {
   const v = unit === 'lb' ? kg / KG_PER_LB : kg;
   return Math.round(v * 10) / 10;

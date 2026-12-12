@@ -27,7 +27,8 @@ export function configureApp(app: INestApplication): void {
   // Not strict, so any well-formed JSON value, null included, reaches the
   // schema, which refuses one that isn't an object as validation_failed.
   expressApp.useBodyParser('json', { limit: MAX_JSON_BODY, strict: false, type: hasJsonBody });
-  // The Go API sent neither header; keep responses the same.
+  // No X-Powered-By, which only names the framework, and no ETags, so no
+  // response is answered 304.
   expressApp.disable('x-powered-by');
   expressApp.set('etag', false);
 }

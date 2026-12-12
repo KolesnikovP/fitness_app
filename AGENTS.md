@@ -10,7 +10,7 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 
 ### Backend
 
-`server/` (Nest) is the backend. It was ported from a Go API whose HTTP behaviour it keeps; see `server/README.md` before changing a response.
+`server/` (Nest) is the backend. A change to a request or response lands with the matching `packages/contracts` and client change, in one PR (ADR 0010), the client's fake API included; see `server/README.md` before writing a handler.
 
 ### Domain docs
 

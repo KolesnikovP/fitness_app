@@ -1,4 +1,4 @@
-// Ported from backend/internal/workout/name.go.
+// The name a Session is given from its start.
 import { charCount } from '../common/utils/text';
 import { wallClock, weekdayName } from '../common/utils/time-zone';
 

@@ -40,6 +40,9 @@ jobs:
           cache: npm
       - run: npm ci
         working-directory: .
+      - name: no mention of Go in server/ or packages/contracts
+        run: npm run check:no-go
+        working-directory: .
       - name: contracts typecheck and format
         run: npm run typecheck && npm run format:check
         working-directory: packages/contracts

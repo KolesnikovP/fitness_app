@@ -1,4 +1,4 @@
-// The port of the helpers backend/internal/feed's tests share, each taking the app.
+// Helpers the feed tests share, each taking the app.
 import type { TestApp } from './app';
 import { send } from './http';
 import { type Json, objects } from './workouts';

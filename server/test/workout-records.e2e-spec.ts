@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/records_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { execSql } from './support/database';

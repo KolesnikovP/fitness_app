@@ -18,7 +18,7 @@ import { UTC } from '../common/utils/time-zone';
 import { WORKOUTS, type Workouts } from '../workout/workouts';
 import { UserService } from './user.service';
 
-/** Ported from backend/internal/user/user.go, avatar.go and counts.go. */
+/** The caller's Profile: its settings, avatar and counts. */
 @Controller('users/me')
 export class UserController {
   constructor(

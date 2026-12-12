@@ -1,4 +1,3 @@
-// Ported from backend/internal/user/user_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { uniqueLocalPart } from './support/unique-email';

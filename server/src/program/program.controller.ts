@@ -6,7 +6,7 @@ import { IdParam } from '../common/decorators/id-param.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { ProgramService, routineNotFound, toRoutineInput } from './program.service';
 
-/** Ported from backend/internal/program/program.go. */
+/** The caller's Routines. */
 @Controller('routines')
 export class ProgramController {
   constructor(private readonly program: ProgramService) {}

@@ -1,4 +1,4 @@
-// Ported from backend/internal/auth/auth_test.go. TestHealthz lives in health.e2e-spec.ts.
+// GET /healthz is tested in health.e2e-spec.ts.
 import { randomUUID } from 'node:crypto';
 import { authed } from './support/http';
 
@@ -113,7 +113,7 @@ describe('AuthenticatedRequests', () => {
   const jwt = new JwtService();
   const someId = randomUUID();
   const now = () => Math.floor(Date.now() / 1000);
-  // Signed as the Go API's token.go signs: HS256, with sub, iat and exp.
+  // Signed as the server signs: HS256, with sub, iat and exp.
   const issue = (secret: string, ttlSeconds: number, sub = someId) =>
     jwt.sign({ sub, iat: now(), exp: now() + ttlSeconds }, { secret, algorithm: 'HS256' });
 
@@ -148,8 +148,8 @@ describe('AuthenticatedRequests', () => {
     expect(res.status).toBe(401);
   });
 
-  // Not in the Go tests: tokens must survive the switch from Go (ADR 0002).
-  test('accepts a token signed as the Go API signs one', async () => {
+  // The server takes any HS256 JWT signed with its secret, with a UUID sub and an exp.
+  test('accepts a token signed elsewhere with the secret', async () => {
     const { token } = await signUp(app);
     const accountId = (await authed(app, 'get', '/users/me', token)).body.id;
 
@@ -158,7 +158,7 @@ describe('AuthenticatedRequests', () => {
     expect(res.status).toBe(200);
   });
 
-  test('rejects a token without an expiry, as Go did', async () => {
+  test('rejects a token without an expiry', async () => {
     const forever = jwt.sign({ sub: someId, iat: now() }, { secret: TEST_JWT_SECRET, algorithm: 'HS256' });
 
     const res = await authed(app, 'get', '/users/me', forever);
@@ -166,7 +166,7 @@ describe('AuthenticatedRequests', () => {
     expect(res.status).toBe(401);
   });
 
-  test('issues tokens with the claims the Go API issued', async () => {
+  test('issues tokens with sub, iat and exp claims', async () => {
     const { token } = await signUp(app);
 
     const [header, payload] = token

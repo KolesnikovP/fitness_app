@@ -1,6 +1,9 @@
 {
   "name": "fitness-app",
   "private": true,
+  "scripts": {
+    "check:no-go": "./scripts/check-no-go.sh"
+  },
   "workspaces": [
     "client",
     "server",

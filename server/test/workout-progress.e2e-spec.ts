@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/progress_test.go.
 import { errorCode, signUp } from './support/accounts';
 import { startApp, type TestApp } from './support/app';
 import { describeProgress, objects, sessionExercises, workouts } from './support/workouts';

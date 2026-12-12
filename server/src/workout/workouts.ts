@@ -3,7 +3,7 @@ import type { ProfileCounts } from '@fitness/contracts';
 /**
  * What other modules may know of an account's workouts, without reading the
  * workout module's tables (ADR 0001). WorkoutModule exports it; the user
- * module serves Profile counts through it, as Go's user.Workouts did.
+ * module serves Profile counts through it.
  */
 export interface Workouts {
   /**

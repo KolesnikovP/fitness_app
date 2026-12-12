@@ -1,4 +1,3 @@
-// Ported from backend/internal/workout/workout_test.go.
 import { randomUUID } from 'node:crypto';
 
 import { errorCode, signUp } from './support/accounts';
