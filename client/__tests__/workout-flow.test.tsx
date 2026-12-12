@@ -420,6 +420,7 @@ describe('freeform workout', () => {
     await fireEvent.changeText(pulldown.getByLabelText('Set 1 reps'), '10');
     await fireEvent.press(pulldown.getByRole('button', { name: 'Log set 1' }));
     await waitFor(() => expect(shownTile()).toBe('Bench Press'));
+    expect(loggedSets(await exerciseCard('Bench Press'))).toEqual(['80 kg × 8']);
     expect(loggedSets(await exerciseCard('Lat Pulldown'))).toEqual(['60 kg × 10']);
 
     const [saved] = fakeApi.sessions(account.id);

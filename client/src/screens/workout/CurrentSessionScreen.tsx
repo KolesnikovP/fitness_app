@@ -272,9 +272,9 @@ export function CurrentSessionScreen() {
 const RECORD_BANNER_MS = 6000;
 
 /**
- * The Superset member to show once a change logged a Set of the one shown:
- * the next in Superset order, the first after the last. Null for any other
- * change, or when the one shown isn't in a Superset.
+ * The Superset member to show once a change left the one shown with more
+ * Sets, which only logging one does: the next in Superset order, the first
+ * after the last. Null when it has no more, or isn't in a Superset.
  */
 function nextSupersetMember(before: Session | null, after: Session, shownId: string | null): string | null {
   const was = before?.exercises.find((e) => e.id === shownId);
