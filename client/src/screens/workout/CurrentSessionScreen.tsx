@@ -67,7 +67,9 @@ export function CurrentSessionScreen() {
     // A Session exercise this change brought, if any, isn't one to show on the next load.
     if (loadedIds.current) loadedIds.current = new Set(updated.exercises.map((e) => e.id));
     setSession(updated);
-    const next = nextSupersetMember(session, updated, shownExercise?.id ?? null);
+    // An exercise pending removal is already gone from the screen, so it isn't the next to show.
+    const left = removal.pendingExerciseId ? withoutExercise(updated, removal.pendingExerciseId) : updated;
+    const next = nextSupersetMember(session, left, shownExercise?.id ?? null);
     if (next) setShownId(next);
   }
 
@@ -274,7 +276,7 @@ const RECORD_BANNER_MS = 6000;
 /**
  * The Superset member to show once a change left the one shown with more
  * Sets, which only logging one does: the next in Superset order, the first
- * after the last. Null when it has no more, or isn't in a Superset.
+ * after the last. Null when no Set was added to it, or it isn't in a Superset.
  */
 function nextSupersetMember(before: Session | null, after: Session, shownId: string | null): string | null {
   const was = before?.exercises.find((e) => e.id === shownId);

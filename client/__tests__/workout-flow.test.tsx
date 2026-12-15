@@ -466,6 +466,29 @@ describe('freeform workout', () => {
     expect(sessionHeader().getByRole('button', { name: 'Rest timer' })).toHaveTextContent(/^⏱$/);
   });
 
+  it('skips a superset member waiting out its Undo window when showing the next', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
+    try {
+      const account = fakeApi.addAccount('lifter@example.com', 'correct-horse-battery', 'kg');
+      const session = fakeApi.addSession(account.id);
+      const members = ['Bench Press', 'Lat Pulldown', 'Back Squat'].map((name) =>
+        fakeApi.addSessionExercise(session, name),
+      );
+      members.forEach((e) => (e.supersetId = 'superset-1'));
+      await resumeWorkout(account.id);
+      await removeExercise('Lat Pulldown');
+
+      const card = await exerciseCard('Bench Press');
+      await fireEvent.changeText(card.getByLabelText('Set 1 weight (kg)'), '50');
+      await fireEvent.changeText(card.getByLabelText('Set 1 reps'), '8');
+      await fireEvent.press(card.getByRole('button', { name: 'Log set 1' }));
+
+      await waitFor(() => expect(shownTile()).toBe('Back Squat'));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps an exercise outside a superset shown after logging its last planned Set', async () => {
     const account = fakeApi.addAccount('lifter@example.com', 'correct-horse-battery', 'kg');
     const session = fakeApi.addSession(account.id);
